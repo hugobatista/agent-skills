@@ -96,6 +96,7 @@ trigger description, so you can see when the agent picks it up.
 |---|---|---|
 | `commit-message` | Propose conventional commits from a diff. Never commits without approval. | Preparing a commit. |
 | `discord-send` | Discord webhook messages: text, embeds, files, threads. | Posting to Discord. |
+| `telegram-send` | Telegram bot messages: text, HTML, files, photos, topics. | Posting to Telegram. |
 
 ### coaching
 
@@ -109,14 +110,23 @@ trigger description, so you can see when the agent picks it up.
 skills/<category>/<skill>/SKILL.md
 ```
 
+Every skill starts with a `## Prerequisites` section. It lists the tools,
+config, and access the skill needs, how to check each one, and what to do when
+a check fails. Agents verify prerequisites before starting. When a skill ships
+a script, the script enforces the same checks and exits with code `2` when one
+fails.
+
 Skills keep supporting files beside `SKILL.md`:
 
 - `assets/` — templates and example config.
 - `references/` — detailed documentation loaded on demand.
-- `scripts/` — executable helpers.
+- `scripts/` — helper programs, cross-platform by default (Node ESM, no
+  dependencies). Avoid POSIX-only shell scripts.
 
-Live configuration (`config.toml`, `webhooks.json`, `vaults.json`) stays
-local and is never published. Each skill ships an `.example` file instead.
+Live configuration (`config.toml`, `webhooks.json`, `vaults.json`,
+`config.json`) lives in `~/.config/opencode/skills-config/<skill>/` when that
+directory exists, otherwise beside `SKILL.md`. It is never published; each
+skill ships an `.example` file instead.
 
 ## License
 

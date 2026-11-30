@@ -15,6 +15,15 @@ author: hugobatista
 
 This skill generates an architecture overview document from a PR or local git diff — explaining **what was built** and **how it works**. It detects the forge from the current repo and adapts accordingly.
 
+## Prerequisites
+
+| Requirement | Check | If missing |
+|---|---|---|
+| Git repository | `git rev-parse --is-inside-work-tree` | Run inside the repository |
+| `origin` remote (PR mode) | `git remote get-url origin` | Configure the remote |
+| Forge CLI authenticated (PR mode) | `gh auth status`, `fj auth list`, or `glab auth status` | Authenticate, or use local diff mode |
+| `git worktree` (PR mode) | `git worktree list` | Update git, or use local diff mode |
+
 ## When to skip
 
 Do **not** generate a brief for:

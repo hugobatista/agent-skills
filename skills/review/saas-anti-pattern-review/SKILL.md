@@ -6,6 +6,10 @@ author: hugobatista
 
 Investigate code or an issue for SaaS-unfriendly patterns. Use when the user asks to review something for SaaS readiness or to check if a pattern scales horizontally.
 
+## Prerequisites
+
+None. This skill reads code and issues. When it must read a forge issue, load `forge-detect` and satisfy that skill's prerequisites.
+
 ## Trigger phrases
 
 "review for SaaS", "SaaS readiness", "SaaS anti-pattern", "SaaS-friendly", "is this SaaS-ready", "check this for SaaS", "will this scale for SaaS"

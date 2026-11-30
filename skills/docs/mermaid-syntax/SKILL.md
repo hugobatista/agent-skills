@@ -11,6 +11,10 @@ description: >
 
 # Mermaid Syntax Reference
 
+## Prerequisites
+
+None. This skill is a syntax reference for diagrams in text files.
+
 ## Syntax Compatibility Rules
 
 These 5 rules prevent parser errors across common rendering tools (GitHub, Obsidian, VS Code extensions):

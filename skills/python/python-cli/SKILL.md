@@ -4,6 +4,13 @@ description: 'Use when building or modifying Python CLI tools. Covers .dockerign
 author: hugobatista
 ---
 
+## Prerequisites
+
+| Requirement | Check | If missing |
+|---|---|---|
+| A Python CLI project | `pyproject.toml` exists | Create the project first with `python-project` |
+| Docker (optional, to build the image) | `docker --version` | Write the Dockerfile; skip the build validation |
+
 ## Docker
 
 Load the `docker-python` skill for the Dockerfile template.

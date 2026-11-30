@@ -8,6 +8,10 @@ Apply ASD-STE100 Simplified Technical English Issue 9 rules to technical documen
 
 Scope: manuals, procedures, work instructions, warnings, cautions, notes, maintenance guides, user guides. For Markdown formatting, load `markdown-style` as well.
 
+## Prerequisites
+
+None. This skill edits documentation files.
+
 ## Rules
 
 - **Classify text type**: Procedural = step-by-step commands in imperative mood.

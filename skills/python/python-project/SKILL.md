@@ -7,6 +7,14 @@ description: >-
 author: hugobatista
 ---
 
+## Prerequisites
+
+| Requirement | Check | If missing |
+|---|---|---|
+| Python >= 3.12 | `python3 --version` (or `py --version` on Windows) | Install Python 3.12+ |
+| `uv` | `uv --version` | Install from docs.astral.sh/uv |
+| Docker (optional, for images) | `docker --version` | Skip the image steps |
+
 ## Frameworks & Libraries
 - **CLI**: use [Typer](https://typer.tiangolo.com/) — always fetch latest docs
 - **Web API**: use [FastAPI](https://fastapi.tiangolo.com/) — always fetch latest docs

@@ -1,0 +1,7 @@
+{
+  "bot_token": "123456789:AAExampleTokenReplaceMe",
+  "chats": {
+    "default": "123456789",
+    "alerts": "-1001234567890"
+  }
+}

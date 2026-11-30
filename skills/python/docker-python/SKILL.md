@@ -4,6 +4,14 @@ description: 'Dockerfile best practices for Python projects. Covers non-root use
 author: hugobatista
 ---
 
+## Prerequisites
+
+| Requirement | Check | If missing |
+|---|---|---|
+| Nothing required to write the Dockerfile | — | — |
+| Docker (optional, to build and test the image) | `docker --version` | Write the file; skip the build validation |
+| Optional defaults (`github_owner`, `github_url_base`) | Read `config.toml` from `~/.config/opencode/skills-config/docker-python/` when that directory exists, otherwise the skill directory | Ask the user and write the file |
+
 ## Dockerfile
 
 Read `assets/Dockerfile.tmpl`, replace `appname`, and write it to the project root.
@@ -65,7 +73,7 @@ When setting up Docker for a project, offer to create a GHCR publish workflow. A
 If yes:
 
 1. Ask the user: *"Will this project be hosted on GitHub?"* If no, skip this section.
-2. Read `config.toml` from this directory. If it exists, extract `github_owner` and `github_url_base` for defaults. If not, ask the user for these values and write them to `config.toml` (one-time setup).
+2. Read `config.toml` from the skill's config directory (`~/.config/opencode/skills-config/docker-python/` if it exists, otherwise the skill directory). If it exists, extract `github_owner` and `github_url_base` for defaults. If not, ask the user for these values and write them to `config.toml` (one-time setup).
 3. Ask the user for the **GitHub owner** (default: `<github_owner from config>`)
 4. Ask the user for the **URL base** for badge links:
    - `go.<owner>.com/gh` (default, e.g. `https://<github_url_base from config>`)

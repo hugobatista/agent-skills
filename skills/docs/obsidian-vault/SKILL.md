@@ -4,7 +4,14 @@ description: Read, search, and save structured findings to any Obsidian vault. W
 author: hugobatista
 ---
 
-Read, search, and save structured findings to any Obsidian vault. Works across projects and vaults — configured by `vaults.json` in this directory.
+Read, search, and save structured findings to any Obsidian vault. Works across projects and vaults — configured by `vaults.json` in the skill's config directory.
+
+## Prerequisites
+
+| Requirement | Check | If missing |
+|---|---|---|
+| `vaults.json` with at least one vault | Read `vaults.json` from `~/.config/opencode/skills-config/obsidian-vault/` when that directory exists, otherwise the skill directory | Copy `assets/vaults.json.example` and fill it in |
+| Vault directories exist and are readable/writable | List each configured path | Ask the user to correct the path or create the directory |
 
 ## Trigger phrases
 
@@ -18,7 +25,7 @@ Read, search, and save structured findings to any Obsidian vault. Works across p
 
 ## Setup
 
-Check `vaults.json` in this directory (see `assets/vaults.json.example`). Add vaults as needed:
+Check `vaults.json` in the skill's config directory (`~/.config/opencode/skills-config/obsidian-vault/` if it exists, otherwise the skill directory). See `assets/vaults.json.example`. Add vaults as needed:
 
 ```json
 {

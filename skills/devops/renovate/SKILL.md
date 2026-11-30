@@ -4,6 +4,14 @@ description: 'Use when creating or modifying Renovate configuration for automate
 author: hugobatista
 ---
 
+## Prerequisites
+
+| Requirement | Check | If missing |
+|---|---|---|
+| Target repository | `git rev-parse --is-inside-work-tree` | Run inside the repository |
+| Supported forge | GitHub, Forgejo/Gitea, or GitLab | Confirm support before proceeding |
+| Optional defaults (`renovate_git_author`, `renovate_timezone`) | Read `config.toml` from `~/.config/opencode/skills-config/renovate/` when that directory exists, otherwise the skill directory | Ask the user and write the file |
+
 ## When to use Renovate
 
 Use Renovate for supply-chain hardened dependency management — action SHA pinning, Docker digest pinning, minimum release age, and OSV vulnerability alerts. Works on GitHub, Forgejo, Gitea, GitLab, and other platforms.

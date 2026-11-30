@@ -18,6 +18,13 @@ touching already-problematic areas without cleanup.
 It loads as a lens from a parent review skill (for example,
 `saas-transition-review`) or runs standalone against a diff file.
 
+## Prerequisites
+
+| Requirement | Check | If missing |
+|---|---|---|
+| Git repository, or a diff file passed as `DIFF_FILE` | `git rev-parse --is-inside-work-tree` (skip when `DIFF_FILE` is set) | Run inside the repository, or provide a diff file |
+| `rg` | `rg --version` | Install ripgrep |
+
 ## Input
 
 The skill expects these variables:

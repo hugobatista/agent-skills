@@ -7,6 +7,15 @@ description: >-
 author: hugobatista
 ---
 
+## Prerequisites
+
+| Requirement | Check | If missing |
+|---|---|---|
+| Target project is Node.js or Bun | `package.json` exists | Skip this skill |
+| GitHub hosting is intended | Ask the user | Skip all workflow creation |
+| Optional defaults (`github_owner`, `github_url_base`) | Read `config.toml` from `~/.config/opencode/skills-config/node-ci/` when that directory exists, otherwise the skill directory | Ask the user and write the file |
+| `gh` (optional, to create or inspect the repository) | `gh --version` | Write the files manually; the workflows still run on push |
+
 ## GitHub Actions workflows
 
 When scaffolding a new Node.js/Bun project, or when adding CI to an existing one:
@@ -15,7 +24,7 @@ When scaffolding a new Node.js/Bun project, or when adding CI to an existing one
 
 0. Ask the user: *"Will this project be hosted on GitHub?"* If no, skip all CI workflow creation entirely.
 1. Read the repo name from `package.json` `name` field (the name with hyphens is the repo name).
-2. Read `config.toml` from this directory. If it exists, extract `github_owner` and `github_url_base` for defaults. If not, ask the user for these values and write them to `config.toml` (one-time setup).
+2. Read `config.toml` from the skill's config directory (`~/.config/opencode/skills-config/node-ci/` if it exists, otherwise the skill directory). If it exists, extract `github_owner` and `github_url_base` for defaults. If not, ask the user for these values and write them to `config.toml` (one-time setup).
 3. Ask the user for the **GitHub owner** (default: `<github_owner from config>`)
 4. Ask the user for the **URL base** for badge links:
    - `go.<owner>.com/gh` (default, e.g. `https://<github_url_base from config>`)

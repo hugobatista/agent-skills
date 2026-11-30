@@ -1,8 +1,10 @@
 # Personal configuration — never publish
 
-Live config files stay next to `SKILL.md` and are ignored by git.
-Each skill ships a `assets/*.example` file instead.
+# Live config lives in ~/.config/opencode/skills-config/<skill>/ when that
+# directory exists; otherwise beside SKILL.md. Configs beside SKILL.md are
+# ignored by git; each skill ships an assets/*.example file instead.
 
 skills/**/config.toml
 skills/**/webhooks.json
 skills/**/vaults.json
+skills/**/config.json

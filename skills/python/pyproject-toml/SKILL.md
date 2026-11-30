@@ -4,9 +4,17 @@ description: 'Use when creating or modifying pyproject.toml configuration for Py
 author: hugobatista
 ---
 
+## Prerequisites
+
+| Requirement | Check | If missing |
+|---|---|---|
+| Python >= 3.12 for the target project | `python3 --version` (or `py --version` on Windows) | Install Python 3.12+ |
+| `uv` (optional, to generate the lock file) | `uv --version` | Write `pyproject.toml`; the user installs uv before syncing |
+| Optional defaults (`author`) | Read `config.toml` from `~/.config/opencode/skills-config/pyproject-toml/` when that directory exists, otherwise the skill directory | Ask the user and write the file |
+
 ## pyproject.toml (mandatory template)
 
-Read `config.toml` from this directory. If it exists, use it for defaults. If not, ask the user for their author info and write it to `config.toml` (one-time setup — future runs are faster).
+Read `config.toml` from the skill's config directory (`~/.config/opencode/skills-config/pyproject-toml/` if it exists, otherwise the skill directory). If it exists, use it for defaults. If not, ask the user for their author info and write it to `config.toml` (one-time setup — future runs are faster).
 
 Ask the user to confirm the author. Do not try to parse the name and email, just show the string as-is and ask for confirmation or correction.
 

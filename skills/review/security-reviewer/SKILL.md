@@ -8,6 +8,10 @@ author: hugobatista
 
 Prevent production security failures through comprehensive security review.
 
+## Prerequisites
+
+None. This skill reads code and writes findings.
+
 ## Your Mission
 
 Review code for security vulnerabilities with focus on OWASP Top 10, Zero Trust principles, and AI/ML security (LLM and ML specific threats).

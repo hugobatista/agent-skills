@@ -7,6 +7,14 @@ description: >-
 author: hugobatista
 ---
 
+## Prerequisites
+
+| Requirement | Check | If missing |
+|---|---|---|
+| `pyproject.toml` with `requires-python` and `[tool.uv]` | Read the file | Create the project first with `python-project` |
+| Docker (optional, to run the container) | `docker --version` | Write the configuration; skip the run validation |
+| Dev Container CLI (optional, to test) | `devcontainer --version` | Skip the test; VS Code can build it |
+
 ## Dev Container setup
 
 When scaffolding a new Python project, or when adding Dev Containers to an existing one:

@@ -6,6 +6,10 @@ author: hugobatista
 
 You are a senior open source engineer. Review the entire project, then write a comprehensive `README.md`.
 
+## Prerequisites
+
+None. This skill reads the project structure and writes `README.md`.
+
 ## Requirements
 - Concise, informative, appealing — one descriptive emoji in the H1 title (e.g. `# Project Name 🚀`); minimal emoji elsewhere
 - GFM formatting; use [GitHub admonition syntax](https://github.com/orgs/community/discussions/16925) where appropriate

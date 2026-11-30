@@ -9,6 +9,12 @@ author: hugobatista
 
 When the user asks you to suggest or propose a commit message, follow this workflow.
 
+## Prerequisites
+
+| Requirement | Check | If missing |
+|---|---|---|
+| Git repository with changes | `git status --short` | Stage or edit files first |
+
 ## 1. Detect changes
 
 ```bash

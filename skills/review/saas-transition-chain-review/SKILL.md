@@ -20,11 +20,17 @@ on the same feature branch. Non-blocker findings are tracked as forge
 issues. Each subsequent PR is checked against open issues to see if the
 pattern was resolved.
 
-## Setup
+## Prerequisites
 
-- A forge CLI must be installed and authenticated. Load the `forge-detect` skill to set `$FORGE_CLI`.
-- The repo must have a remote named `origin`.
-- The project root is the current working directory (`pwd`).
+| Requirement | Check | If missing |
+|---|---|---|
+| Git repository with an `origin` remote | `git remote get-url origin` | Configure the remote or stop |
+| Forge CLI authenticated (PR mode) | Load `forge-detect` and run its checks | Authenticate, or use local diff mode |
+| `git worktree` (PR mode) | `git worktree list` | Update git, or use local diff mode |
+| `rg` | `rg --version` | Install ripgrep |
+| Project test toolchain | Read `pyproject.toml` or `package.json` | Record the gap in the report; do not fail the review |
+
+The project root is the current working directory (`pwd`).
 
 ## Required Skills
 

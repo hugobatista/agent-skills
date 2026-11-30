@@ -4,6 +4,10 @@ description: 'Use when writing or editing Markdown documentation (*.md files). C
 author: hugobatista
 ---
 
+## Prerequisites
+
+None. This skill edits Markdown files in place.
+
 ## Content Rules
 - **Headings**: H2/H3 only — no H1 (auto-generated). Hierarchical order; recommend restructuring at H4+
 - **H1 emoji**: When writing a project README (where H1 is the title), append a descriptive emoji icon after the title text — e.g. `# Project Name 🚀`

@@ -12,11 +12,13 @@ author: hugobatista
 Load this skill at the start of any workflow that needs to interact
 with pull requests or issues on GitHub, Forgejo, or GitLab.
 
-## Setup
+## Prerequisites
 
-- The repo must have a remote named `origin`
-- The forge CLI must be installed and authenticated
-  (`gh` for GitHub, `fj` for Forgejo, `glab` for GitLab)
+| Requirement | Check | If missing |
+|---|---|---|
+| Git repository with an `origin` remote | `git remote get-url origin` | Configure the remote or stop |
+| Forge CLI installed | `gh --version`, `fj --version`, or `glab --version` | Install the CLI for the forge |
+| Forge CLI authenticated | `gh auth status`, `fj auth list`, or `glab auth status` | Authenticate before continuing |
 
 ## Detection
 

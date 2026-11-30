@@ -16,6 +16,10 @@ This skill encodes a decision framework for projects that begin as self-hosted a
 **Audience:** LLMs guiding refactoring decisions alongside the team.
 **Purpose:** Quick compass for every architecture choice — does it help or harm the hybrid model?
 
+## Prerequisites
+
+None. This skill is a decision framework and does not run commands.
+
 ## North Star
 
 Single product. Two deployment modes. Same build artifact.

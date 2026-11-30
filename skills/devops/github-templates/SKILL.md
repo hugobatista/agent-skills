@@ -8,6 +8,10 @@ author: hugobatista
 
 Create GitHub community files (issue templates, PR template, contributing guide) for any GitHub-hosted project.
 
+## Prerequisites
+
+None. This skill writes template files into the repository.
+
 ## Workflow
 
 ### Step 1: Check if project will be on GitHub
