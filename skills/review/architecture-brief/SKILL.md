@@ -1,19 +1,18 @@
 ---
 name: architecture-brief
 description: >
-  Generate an architecture overview document from a pull request or local
-  git diff. Detects the forge type (GitHub, Forgejo, GitLab) from the
-  current repo and uses the appropriate CLI. Supports PR mode (pr brief #N,
-  architecture-brief PR #N) and local diff mode (git brief, architecture-brief,
-  architecture-brief --staged). Produces a concise brief with Mermaid
-  diagrams explaining what was built and how it works.
+  Generate an architecture overview document from a GitHub pull request or
+  local git diff. Uses the GitHub CLI (`gh`) for PR mode. Supports PR mode
+  (pr brief #N, architecture-brief PR #N) and local diff mode (git brief,
+  architecture-brief, architecture-brief --staged). Produces a concise brief
+  with Mermaid diagrams explaining what was built and how it works.
   Triggered by: architecture-brief, pr brief, git brief.
 author: hugobatista
 ---
 
 # Architecture Brief (architecture-brief)
 
-This skill generates an architecture overview document from a PR or local git diff — explaining **what was built** and **how it works**. It detects the forge from the current repo and adapts accordingly.
+This skill generates an architecture overview document from a PR or local git diff — explaining **what was built** and **how it works**. It uses the GitHub CLI for PR mode and the working tree for local diffs.
 
 ## Prerequisites
 
@@ -21,7 +20,7 @@ This skill generates an architecture overview document from a PR or local git di
 |---|---|---|
 | Git repository | `git rev-parse --is-inside-work-tree` | Run inside the repository |
 | `origin` remote (PR mode) | `git remote get-url origin` | Configure the remote |
-| Forge CLI authenticated (PR mode) | `gh auth status`, `fj auth list`, or `glab auth status` | Authenticate, or use local diff mode |
+| `gh` installed and authenticated (PR mode) | `gh --version` and `gh auth status` | Install `gh` and run `gh auth login`, or use local diff mode |
 | `git worktree` (PR mode) | `git worktree list` | Update git, or use local diff mode |
 
 ## When to skip
@@ -51,22 +50,17 @@ Parse the user's input:
 
 If both a PR number and a local diff context exist, PR mode wins.
 
-### 2. Detect forge (PR mode only)
+### 2. Verify GitHub access (PR mode only)
 
-Load the `forge-detect` skill. It detects the repository's forge
-and sets `$FORGE_CLI`, `$FORGE_TYPE`, and `$FORGE_HOST`. Use the
-command templates from `forge-detect` for PR info, diff, and files.
-
-If the forge CLI is not installed, fall back to the PR's web API or
-local-diff mode. If the forge CLI is installed but not authenticated,
-fall back to local-diff mode and note it to the user.
+Run `gh auth status`. If `gh` is not installed or not authenticated, fall
+back to the PR's web API or local-diff mode and note it to the user.
 
 ### 3. Gather input
 
 #### PR mode
 
-1. Fetch PR info (title, description, changed files count) using `$FORGE_CLI`
-2. Save the diff using the PR diff command from `forge-detect`
+1. Fetch PR info: `gh pr view <N> --json title,body,changedFiles,additions,deletions`
+2. Save the diff: `gh pr diff <N> > /tmp/arch-brief-<N>.diff`
 3. Create a worktree:
    ```bash
    git fetch origin "pull/<N>/head:arch-brief-pr-<N>"

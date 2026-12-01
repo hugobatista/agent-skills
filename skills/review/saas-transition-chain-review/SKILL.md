@@ -2,7 +2,7 @@
 name: saas-transition-chain-review
 description: >
   Review a chain of pull requests targeting the same feature branch, tracking
-  non-blocker findings as forge issues across the chain. Runs the full
+  non-blocker findings as GitHub issues across the chain. Runs the full
   saas-transition-review (4 lenses + tests) on each PR, creates issues for non-blocker
   findings, checks resolution in subsequent PRs, and produces a condensed
   cross-PR report with an end-to-end architecture brief.
@@ -16,7 +16,7 @@ author: hugobatista
 # SaaS Transition Chain Review
 
 This skill reviews a sequence of pull requests that form a refactoring chain
-on the same feature branch. Non-blocker findings are tracked as forge
+on the same feature branch. Non-blocker findings are tracked as GitHub
 issues. Each subsequent PR is checked against open issues to see if the
 pattern was resolved.
 
@@ -25,7 +25,7 @@ pattern was resolved.
 | Requirement | Check | If missing |
 |---|---|---|
 | Git repository with an `origin` remote | `git remote get-url origin` | Configure the remote or stop |
-| Forge CLI authenticated (PR mode) | Load `forge-detect` and run its checks | Authenticate, or use local diff mode |
+| `gh` installed and authenticated (PR mode) | `gh --version` and `gh auth status` | Install `gh` and run `gh auth login`, or use local diff mode |
 | `git worktree` (PR mode) | `git worktree list` | Update git, or use local diff mode |
 | `rg` | `rg --version` | Install ripgrep |
 | Project test toolchain | Read `pyproject.toml` or `package.json` | Record the gap in the report; do not fail the review |
@@ -36,7 +36,6 @@ The project root is the current working directory (`pwd`).
 
 Loaded at the start:
 
-- `forge-detect`
 - `saas-transition-strategy`
 - `saas-anti-pattern-review`
 - `security-reviewer`
@@ -51,7 +50,6 @@ Used at the end:
 
 ```
 MODE          = chain
-FORGE_CLI     = set by forge-detect
 STATE_DIR     = docs/code-review
 STATE_FILE    = $STATE_DIR/chain-{branch}-state.json
 REPORT        = $STATE_DIR/chain-{branch}-review.md
@@ -73,14 +71,10 @@ The legacy phrases `chain pr hybrid review #A-#B` and
 
 ## Workflow
 
-### 1. Detect forge
+### 1. Verify GitHub access
 
-Load the `forge-detect` skill. It detects the repository's forge and
-sets `$FORGE_CLI`, `$FORGE_TYPE`, and `$FORGE_HOST`. Use the command
-templates from `forge-detect` for all forge interactions throughout
-this workflow.
-
-Abort if the forge CLI is not installed or not authenticated.
+Run `gh auth status`. Abort if `gh` is not installed or not authenticated.
+All GitHub interactions in this workflow use `gh`.
 
 ### 2. Discover PR chain
 
@@ -90,7 +84,7 @@ Extract the PR list based on input mode.
 
 ```
 for N in A..B:
-    $FORGE_CLI pr view <N> (check it targets the expected branch)
+    gh pr view <N> --json baseRefName (check it targets the expected branch)
 ```
 
 If the user did not specify a target branch:
@@ -100,7 +94,7 @@ If the user did not specify a target branch:
 **Branch mode** (`branch <name>`):
 
 ```
-$FORGE_CLI pr search --base <name> --state open
+gh pr list --base <name> --state open --json number,title
 ```
 
 Parse the output, extract PR numbers, sort ascending.
@@ -200,7 +194,11 @@ Skip findings that are already tracked in `state.issues` (matched by `id`).
 #### 5h. Search for existing issues
 
 For each non-blocker finding, search the repo for existing open issues
-that match the finding. Use the issue search command from `forge-detect`.
+that match the finding:
+
+```bash
+gh issue list --state open --search "saas-transition-chain-review in:body" --json number,title,body
+```
 
 Search by the `saas-transition-chain-review` marker (present in the body of
 every issue this skill creates). Filter results locally: match if the
@@ -253,9 +251,9 @@ rg -q "<grep_pattern>" <WORKTREE>/<grep_path>
      ```
      Resolved in PR #<PR_ID>.
      ```
-   - Close the issue using the forge CLI:
+   - Close the issue using the GitHub CLI:
      ```
-     $FORGE_CLI issue close <ISSUE_ID>
+     gh issue close <ISSUE_ID>
      ```
 
 4. If the pattern is **found** (exit code 0):

@@ -25,7 +25,7 @@ and safety issues that generic code review would miss. It supports two modes:
 | Requirement | Check | If missing |
 |---|---|---|
 | Git repository with an `origin` remote | `git remote get-url origin` | Configure the remote or stop |
-| Forge CLI authenticated (PR mode) | Load `forge-detect` and run its checks | Authenticate, or use local diff mode |
+| `gh` installed and authenticated (PR mode) | `gh --version` and `gh auth status` | Install `gh` and run `gh auth login`, or use local diff mode |
 | `git worktree` (PR mode) | `git worktree list` | Update git, or use local diff mode |
 | Project test toolchain | Read `pyproject.toml` or `package.json` | Record the gap in the report; do not fail the review |
 
@@ -35,7 +35,6 @@ The project root is the current working directory (`pwd`).
 
 Load these skills at the start (they provide the detailed review checklists):
 
-- `forge-detect`
 - `saas-transition-strategy`
 - `saas-anti-pattern-review`
 - `security-reviewer`
@@ -43,15 +42,11 @@ Load these skills at the start (they provide the detailed review checklists):
 
 ## Workflow
 
-### 1. Detect forge and mode
+### 1. Verify GitHub access and mode
 
-**Detect forge** — load the `forge-detect` skill. It detects the
-repository's forge and sets `$FORGE_CLI`, `$FORGE_TYPE`, and
-`$FORGE_HOST`. Use the command templates from `forge-detect` for
-all forge interactions.
-
-The forge CLI is only required if running in PR mode. If the CLI is not
-installed or not authenticated, abort with clear instructions.
+**Verify GitHub access (PR mode only)** — run `gh auth status`. If `gh` is
+not installed or not authenticated, abort with clear instructions, or use
+local diff mode.
 
 **Detect mode** — parse the user's input:
 
@@ -89,13 +84,18 @@ DIFF_FILE   = /tmp/review.diff
 REPORT      = docs/code-review/<branch>-review.md
 ```
 
-No forge CLI needed. No PR web URL.
+No GitHub CLI needed. No PR web URL.
 
 ### 3. Gather input
 
 #### PR mode
 
-Use `$FORGE_CLI` to fetch the PR title, description, changed files, commits, and diff. Save the diff to `$DIFF_FILE`.
+Fetch the PR metadata and diff:
+
+```bash
+gh pr view $PR_ID --json title,body,changedFiles,commits,headRefName,baseRefName,additions,deletions
+gh pr diff $PR_ID > $DIFF_FILE
+```
 
 #### Local diff mode
 
@@ -110,7 +110,7 @@ Also get the latest commit message with `git log -1 --format="%s"`.
 
 Detect if the change is a bug fix by checking, in order:
 
-1. **PR mode**: PR description mentions closing an issue (e.g., "Closes #N") — fetch it with `$FORGE_CLI`
+1. **PR mode**: PR description mentions closing an issue (e.g., "Closes #N") — fetch it with `gh issue view <N>`
 2. **Branch name**: matches `fix/*`, `bugfix/*`, `hotfix/*`, `issue-*`, or contains `fix/`/`bug/`/`hotfix/`
 3. **Latest commit**: starts with `fix:`, `fix(`, `bugfix:`, or contains `fix`/`bug`/`close`/`resolve`
 
@@ -402,7 +402,7 @@ Load: architecture-brief
 Pass: PR_ID=<PR_ID>, WORKTREE=$WORKTREE, DIFF=$DIFF_FILE
 ```
 
-The `architecture-brief` skill supports both PR mode and local diff mode — it will handle detection autonomously.
+The `architecture-brief` skill supports both PR mode and local diff mode — it will handle mode detection autonomously.
 
 Skip this step if:
 - The change is a bug fix, small feature (< 100 lines), pure refactor, or docs-only change
@@ -413,7 +413,7 @@ Skip this step if:
 Display the full report to the user, then ask:
 
 > What would you like to do with this review?
-> 1. **Post as PR comment** — use the PR comment command from `forge-detect` with `$REPORT` as the body file (PR mode only)
+> 1. **Post as PR comment** — `gh pr comment <PR_ID> --body-file $REPORT` (PR mode only)
 > 2. **Save as doc** — writes to `$REPORT`
 > 3. **None** — discard (no comment, no doc file)
 

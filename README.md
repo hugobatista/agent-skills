@@ -31,7 +31,7 @@ installed agents. Drop `-a opencode -g` to install interactively.
 
 ## Skills
 
-29 skills in 8 categories. The **When to use** column mirrors each skill's
+27 skills in 7 categories. The **When to use** column mirrors each skill's
 trigger description, so you can see when the agent picks it up.
 
 ### python
@@ -55,7 +55,7 @@ trigger description, so you can see when the agent picks it up.
 
 | Skill | What it does | When to use |
 |---|---|---|
-| `renovate` | Renovate configuration for GitHub and Forgejo. Pinned actions and Docker digests, strict 30-day release gate, GHCR timestamp caveats. | Adding or changing automated dependency updates. |
+| `renovate` | Renovate configuration for GitHub. Pinned actions and Docker digests, strict 30-day release gate, GHCR timestamp caveats. | Adding or changing automated dependency updates. |
 | `github-templates` | Issue and PR templates, plus `CONTRIBUTING.md`. | Initialising a GitHub project or adding templates. |
 | `node-ci` | GitHub Actions CI for Node.js and Bun. Typecheck, tests, draft releases, npm publish via OIDC. | Setting up CI for a Node or Bun project. |
 
@@ -69,16 +69,8 @@ trigger description, so you can see when the agent picks it up.
 | `saas-anti-pattern-review` | Checklist for SaaS-unfriendly patterns: state locality, blocking requests, schedulers, scaling. | Checking code for horizontal-scaling readiness. |
 | `security-reviewer` | OWASP Top 10, Zero Trust, and LLM security. | Security-focused review or threat modelling. |
 | `technical-debt-review` | Technical debt lens for code diffs: complexity, duplication, hardcoded config, missing error handling. | Reviewing a diff for debt and complexity. |
-| `saas-transition-chain-review` | Review a chain of PRs. Tracks findings as forge issues and produces a cross-PR report. | Reviewing a sequence of PRs on one feature branch. |
+| `saas-transition-chain-review` | Review a chain of PRs. Tracks findings as GitHub issues and produces a cross-PR report. | Reviewing a sequence of PRs on one feature branch. |
 | `design-advisor` | Architectural decisions, design reviews, risk assessment, implementation planning. | Non-trivial design or planning work. |
-
-### forge
-
-| Skill | What it does | When to use |
-|---|---|---|
-| `forge-detect` | Detect GitHub, Forgejo, or GitLab. Sets `$FORGE_CLI` and provides command templates. | Any workflow that touches PRs or issues. |
-| `forgejo-issue` | Forgejo issue operations via `fj`. | Creating, editing, or closing Forgejo issues. |
-| `forgejo-pr` | Forgejo pull request operations via `fj`. | Creating, viewing, or merging Forgejo PRs. |
 
 ### docs
 

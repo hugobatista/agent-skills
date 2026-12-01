@@ -6,12 +6,11 @@ for each confirmed non-blocker finding.
 ## Discover repo templates
 
 Repo conventions always win over this skill's defaults. Before creating
-issues, discover the repo's templates (`$FORGE_CLI issue templates
---remote origin` for Forgejo, or list `.github/ISSUE_TEMPLATE/` /
-`.gitlab/issue_templates/` / `.forgejo/ISSUE_TEMPLATE/`). Read each
-template file and parse its YAML front-matter (`title:` prefix,
-`labels:`) and its `##` body headings. Store in `$ISSUE_TEMPLATES`.
-If the repo has no templates, use the built-in body format below.
+issues, discover the repo's templates by listing
+`.github/ISSUE_TEMPLATE/`. Read each template file and parse its YAML
+front-matter (`title:` prefix, `labels:`) and its `##` body headings.
+Store in `$ISSUE_TEMPLATES`. If the repo has no templates, use the
+built-in body format below.
 
 ## Step 0 — Select template and prefix
 
@@ -71,28 +70,30 @@ Non-blocker finding from SaaS transition chain review.
 **Grep path**: `<grep_path>`
 ```
 
-Title uses the mapped prefix from Step 0. For Forgejo pass the template
-key and use a positional title (`fj issue create --remote origin
---template <key> "<title>" --body-file ...`); GitHub/GitLab use
-`--title`.
+Title uses the mapped prefix from Step 0. Create the issue with:
+
+```bash
+gh issue create --title "<title>" --body-file /tmp/issue-body.md
+```
+
+The body already follows the repo template's sections, so do not pass
+`--template` as well.
 
 Capture the issue number from the output.
 
 ## Step 2 — Add labels
 
-Add labels with the `forge-detect` command template. Prefer the
+Add labels with `gh issue edit <ID> --add-label <label>`. Prefer the
 chosen template's front-matter labels; override with the mapped label
 from Step 0 when the prefix type differs. Do not create new labels;
 reuse existing ones.
 
-(Forgejo: labels with `--remote origin`, GitLab: skip)
-
 ## Step 3 — Post PR comment
 
-Use the PR comment command from `forge-detect`:
+Post the comment with:
 
 ```
-$FORGE_CLI pr comment <PR_ID> --body-file /tmp/chain-pr-comment-<N>.md
+gh pr comment <PR_ID> --body-file /tmp/chain-pr-comment-<N>.md
 ```
 
 Comment content:

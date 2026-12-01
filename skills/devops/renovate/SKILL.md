@@ -1,6 +1,6 @@
 ---
 name: renovate
-description: 'Use when creating or modifying Renovate configuration for automated dependency management. Covers renovate.json config, GitHub Actions workflow, and Forgejo Actions workflow templates for supply-chain hardened dependency updates.'
+description: 'Use when creating or modifying Renovate configuration for automated dependency management. Covers renovate.json config and a GitHub Actions workflow template for supply-chain hardened dependency updates.'
 author: hugobatista
 ---
 
@@ -9,12 +9,12 @@ author: hugobatista
 | Requirement | Check | If missing |
 |---|---|---|
 | Target repository | `git rev-parse --is-inside-work-tree` | Run inside the repository |
-| Supported forge | GitHub, Forgejo/Gitea, or GitLab | Confirm support before proceeding |
+| GitHub repository | `git remote get-url origin` contains `github.com` | This skill only ships a GitHub Actions workflow |
 | Optional defaults (`renovate_git_author`, `renovate_timezone`) | Read `config.toml` from `~/.config/opencode/skills-config/renovate/` when that directory exists, otherwise the skill directory | Ask the user and write the file |
 
 ## When to use Renovate
 
-Use Renovate for supply-chain hardened dependency management — action SHA pinning, Docker digest pinning, minimum release age, and OSV vulnerability alerts. Works on GitHub, Forgejo, Gitea, GitLab, and other platforms.
+Use Renovate for supply-chain hardened dependency management on GitHub — action SHA pinning, Docker digest pinning, minimum release age, and OSV vulnerability alerts.
 
 ## Config template
 
@@ -45,18 +45,7 @@ Create them before the first Renovate run, or remove the corresponding `labels` 
 
 ### Platform-specific additions to renovate.json
 
-**For Forgejo** (with GitHub action mirroring at data.forgejo.org):
-
-```json
-"hostRules": [
-  {
-    "matchHost": "data.forgejo.org",
-    "hostType": "github"
-  }
-]
-```
-
-**For GitHub**: no special hostRules needed.
+No special `hostRules` are needed for GitHub.
 
 ### Docker compose support
 
@@ -79,41 +68,6 @@ The old `fileMatch` key is deprecated; use `managerFilePatterns`.
 
 Custom regex managers can handle edge cases not covered by built-in managers. See https://docs.renovatebot.com/configuration-options/#custommanagers.
 
-#### Forgejo mirrored actions
-
-Actions mirrored from `data.forgejo.org` may not be resolvable through the `forgejo-tags` datasource. Route them through `git-refs` against the upstream GitHub repository instead:
-
-```json
-{
-  "customType": "regex",
-  "description": "Track actions/checkout via git-refs",
-  "managerFilePatterns": ["/^\\.forgejo/workflows/.+\\.ya?ml$/"],
-  "matchStrings": [
-    "uses:\\s+https://data\\.forgejo\\.org/actions/checkout@(?<currentDigest>[a-f0-9]{40})\\s+#\\s+(?<currentValue>v\\d+\\.\\d+\\.\\d+)"
-  ],
-  "depNameTemplate": "https://github.com/actions/checkout.git",
-  "datasourceTemplate": "git-refs",
-  "versioningTemplate": "semver"
-}
-```
-
-When using these custom managers, disable the duplicate `github-actions` manager entries and the `pep621` Python lookup:
-
-```json
-{
-  "matchManagers": ["github-actions"],
-  "matchPackageNames": ["actions/checkout", "astral-sh/setup-uv"],
-  "enabled": false
-},
-{
-  "matchManagers": ["pep621"],
-  "matchDepNames": ["python"],
-  "enabled": false
-}
-```
-
-`git-refs` uses `git ls-remote`, so it needs no GitHub token and avoids GitHub API rate limits.
-
 #### Own Docker image
 
 If the project publishes its own image and references it in compose examples with a floating tag, exempt it from digest pinning:
@@ -127,7 +81,7 @@ If the project publishes its own image and references it in compose examples wit
 
 Otherwise Renovate replaces `:latest` in the examples with an immutable digest, which defeats the purpose of the example.
 
-## Workflow templates
+## Workflow template
 
 ### GitHub (self-hosted)
 
@@ -158,16 +112,6 @@ https://github.com/settings/personal-access-tokens/new
 For organisation-owned repositories, also grant `Members: Read-only` at the organisation level.
 
 A classic PAT with `repo` and `workflow` scopes also works but grants broader access.
-
-### Forgejo (self-hosted)
-
-Read `assets/renovate.yml.forgejo.tmpl`. Replace `<forgejo-instance>` with your instance hostname (e.g. `codeberg.org`) and `<runner-label>` with your runner tag (e.g. `codeberg-small`). Write the result to `.forgejo/workflows/renovate.yml` (no substitutions for checkout or renovate — pinned defaults). Check for newer versions > 30 days old and update if needed.
-
-Forgejo ignores the `permissions` key; the template documents this and relies on the token scopes instead.
-
-Uses the `$FORGEJO_ENV` pattern so the env-var steps can be overridden via `forgejo-runner exec --env` for local testing.
-
-Requires `RENOVATE_TOKEN` as a repository secret.
 
 ## Docker digests and release timestamps
 
@@ -323,7 +267,7 @@ Validate the repository config locally:
 npx --yes --package renovate -- renovate-config-validator
 ```
 
-Run a local dry-run with `act` (GitHub):
+Run a local dry-run with `act`:
 
 ```bash
 act workflow_dispatch -W .github/workflows/renovate.yml \
@@ -345,8 +289,6 @@ After creating the workflow file, add the Renovate badge near the other badges:
 
 Then add a short "Dependency updates" section so contributors can run Renovate locally:
 
-**For GitHub projects:**
-
 ```bash
 act workflow_dispatch -W .github/workflows/renovate.yml \
   --env RENOVATE_DRY_RUN=full \
@@ -355,18 +297,7 @@ act workflow_dispatch -W .github/workflows/renovate.yml \
   -s RENOVATE_TOKEN=<token>
 ```
 
-**For Forgejo projects:**
-
-```bash
-forgejo-runner exec \
-  -W .forgejo/workflows/renovate.yml \
-  --env RENOVATE_DRY_RUN=full \
-  --env RENOVATE_REPOSITORIES=owner/repo \
-  --env LOG_LEVEL=info \
-  -s RENOVATE_TOKEN=<token>
-```
-
-Replace `owner/repo` with your repository path and `<token>` with a PAT that has repository write access (on GitHub, include the `workflow` scope).
+Replace `owner/repo` with your repository path and `<token>` with a PAT that has repository write access, including the `workflow` scope.
 
 ## Troubleshooting
 

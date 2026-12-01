@@ -12,11 +12,12 @@ to resume:
 {
   "branch": "<branch>",
   "prs": [796, 805, ...],
-  "forge_cli": "$FORGE_CLI",
   "issues": [],
   "per_pr": {}
 }
 ```
+
+Existing state files remain valid; unknown fields are ignored.
 
 ## Fields updated per PR (step 5l)
 

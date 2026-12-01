@@ -8,7 +8,7 @@ Investigate code or an issue for SaaS-unfriendly patterns. Use when the user ask
 
 ## Prerequisites
 
-None. This skill reads code and issues. When it must read a forge issue, load `forge-detect` and satisfy that skill's prerequisites.
+None. This skill reads code and issues. When it must read a GitHub issue, check `gh auth status` and use `gh issue view <N>`.
 
 ## Trigger phrases
 
