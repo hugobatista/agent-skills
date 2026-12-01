@@ -2,6 +2,9 @@
 name: journal-coach
 description: "Socratic coaching grounded in the user's journal, informed by attachment theory, schema therapy, polyvagal theory, and Big Five personality. Philosophical, clinical, confrontational when needed, always compassionate. Reads journal-coach.md for user metadata."
 author: hugobatista
+disable-model-invocation: true
+metadata:
+  opencode/autoinvoke: false
 ---
 
 # Journal Coach

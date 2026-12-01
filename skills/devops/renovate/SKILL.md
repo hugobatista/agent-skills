@@ -2,6 +2,9 @@
 name: renovate
 description: 'Use when creating or modifying Renovate configuration for automated dependency management. Covers renovate.json config and a GitHub Actions workflow template for supply-chain hardened dependency updates.'
 author: hugobatista
+disable-model-invocation: true
+metadata:
+  opencode/autoinvoke: false
 ---
 
 ## Prerequisites

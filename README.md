@@ -32,7 +32,9 @@ installed agents. Drop `-a opencode -g` to install interactively.
 ## Skills
 
 27 skills in 7 categories. The **When to use** column mirrors each skill's
-trigger description, so you can see when the agent picks it up.
+trigger description, so you can see when the agent picks it up. Skills marked
+🔒 are manual-invocation only: load them with `@skill-id` (OpenCode) or
+`/skill-id` (Claude Code).
 
 ### python
 
@@ -55,7 +57,7 @@ trigger description, so you can see when the agent picks it up.
 
 | Skill | What it does | When to use |
 |---|---|---|
-| `renovate` | Renovate configuration for GitHub. Pinned actions and Docker digests, strict 30-day release gate, GHCR timestamp caveats. | Adding or changing automated dependency updates. |
+| `renovate` 🔒 | Renovate configuration for GitHub. Pinned actions and Docker digests, strict 30-day release gate, GHCR timestamp caveats. | Adding or changing automated dependency updates. |
 | `github-templates` | Issue and PR templates, plus `CONTRIBUTING.md`. | Initialising a GitHub project or adding templates. |
 | `node-ci` | GitHub Actions CI for Node.js and Bun. Typecheck, tests, draft releases, npm publish via OIDC. | Setting up CI for a Node or Bun project. |
 
@@ -88,13 +90,13 @@ trigger description, so you can see when the agent picks it up.
 |---|---|---|
 | `commit-message` | Propose conventional commits from a diff. Never commits without approval. | Preparing a commit. |
 | `discord-send` | Discord webhook messages: text, embeds, files, threads. | Posting to Discord. |
-| `telegram-send` | Telegram bot messages: text, HTML, files, photos, topics. | Posting to Telegram. |
+| `telegram-send` 🔒 | Telegram bot messages: text, HTML, files, photos, topics. | Posting to Telegram. |
 
 ### coaching
 
 | Skill | What it does | When to use |
 |---|---|---|
-| `journal-coach` | Socratic coaching grounded in the user's journal and clinical frameworks. | Journal-based coaching sessions. |
+| `journal-coach` 🔒 | Socratic coaching grounded in the user's journal and clinical frameworks. | Journal-based coaching sessions. |
 
 ## Layout
 

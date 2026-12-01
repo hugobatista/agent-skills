@@ -31,7 +31,8 @@ When scaffolding a new Node.js/Bun project, or when adding CI to an existing one
    - `github.com/<owner>` (e.g. `https://github.com/<github_owner from config>`)
    - Custom — user provides their own
 5. Ask the user: *"Do you want to set up Renovate for automated dependency updates?"*
-   If yes, load the `renovate` skill and follow its instructions for GitHub projects.
+   If yes, ask the user to invoke the `renovate` skill (it is manual-only),
+   then follow its instructions for GitHub projects.
    This creates `renovate.json` and optionally `.github/workflows/renovate.yml`.
 
 Substitute `<owner>`, `<repo>`, and `<base>` in all workflow files and badges using the values gathered above.

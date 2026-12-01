@@ -2,6 +2,9 @@
 name: telegram-send
 description: Send messages to Telegram chats via bot API. Covers text, HTML formatting, files, photos, topics.
 author: hugobatista
+disable-model-invocation: true
+metadata:
+  opencode/autoinvoke: false
 ---
 
 ## Prerequisites
