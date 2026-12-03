@@ -178,6 +178,7 @@ Annotate each finding with severity per the skill's legend: 🔴 Critical, 🟡 
 - Check Zero Trust principles (every request authenticated, all inputs validated)
 - Check reliability (timeouts, retries, circuit breakers on external calls)
 - If AI/LLM code is present, run OWASP LLM Top 10 checks
+- If the diff touches crypto, TLS, SSH, certificates, JWT, or secrets, run the post-quantum checklist from the `security-reviewer` skill
 
 #### Lens D: Technical Debt (from technical-debt-review skill)
 

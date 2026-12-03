@@ -69,7 +69,7 @@ trigger description, so you can see when the agent picks it up. Skills marked
 | `saas-transition-review` | Review changes on self-hosted → SaaS projects. Four lenses plus tests. | Reviewing a PR or local diff on such a project. |
 | `saas-transition-strategy` | Decision framework for the self-hosted → SaaS model. Invariants and decision tree. | Choosing architecture for such a project. |
 | `saas-anti-pattern-review` | Checklist for SaaS-unfriendly patterns: state locality, blocking requests, schedulers, scaling. | Checking code for horizontal-scaling readiness. |
-| `security-reviewer` | OWASP Top 10, Zero Trust, and LLM security. | Security-focused review or threat modelling. |
+| `security-reviewer` | OWASP Top 10, Zero Trust, LLM security, and post-quantum readiness. | Security-focused review, threat modelling, or crypto/PQC audit. |
 | `technical-debt-review` | Technical debt lens for code diffs: complexity, duplication, hardcoded config, missing error handling. | Reviewing a diff for debt and complexity. |
 | `saas-transition-chain-review` | Review a chain of PRs. Tracks findings as GitHub issues and produces a cross-PR report. | Reviewing a sequence of PRs on one feature branch. |
 | `design-advisor` | Architectural decisions, design reviews, risk assessment, implementation planning. | Non-trivial design or planning work. |
