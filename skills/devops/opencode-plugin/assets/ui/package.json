@@ -1,0 +1,67 @@
+{
+  "name": "__NAME__",
+  "version": "0.1.0",
+  "description": "__DESCRIPTION__",
+  "type": "module",
+  "license": "MIT",
+  "author": {
+    "name": "__AUTHOR__"
+  },
+  "engines": {
+    "opencode": ">=__OPENCODE_VERSION__"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./tui": {
+      "types": "./dist/tui.d.ts",
+      "import": "./dist/tui.js",
+      "default": "./dist/tui.js"
+    },
+    "./rpc": {
+      "types": "./dist/rpc.d.ts",
+      "import": "./dist/rpc.js",
+      "default": "./dist/rpc.js"
+    },
+    "./gui-experimental": "./dist/gui-experimental.cjs"
+  },
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.gui.json --noEmit",
+    "check:host": "bash scripts/check-host.sh",
+    "check:package": "bun run scripts/check-package.ts",
+    "build": "bun run scripts/build.ts && vite build",
+    "prepublishOnly": "bun run typecheck && bun run build && bun test && bun run check:package"
+  },
+  "peerDependencies": {
+    "@opencode/plugin": ">=__OPENCODE_VERSION__",
+    "@opencode/theme": ">=__OPENCODE_VERSION__",
+    "@opentui/core": ">=0.9.0",
+    "@opentui/solid": ">=0.9.0",
+    "solid-js": ">=1.9.12"
+  },
+  "devDependencies": {
+    "@opencode/client": "__OPENCODE_VERSION__",
+    "@opencode/plugin": "__OPENCODE_VERSION__",
+    "@opencode/theme": "__OPENCODE_VERSION__",
+    "@opentui/core": "0.9.9",
+    "@opentui/solid": "0.9.10",
+    "@types/bun": "^1.4.5",
+    "@types/node": "^24.0.0",
+    "solid-js": "1.9.20",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.0",
+    "vite-plugin-solid": "^2.11.17"
+  }
+}

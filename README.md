@@ -31,7 +31,7 @@ installed agents. Drop `-a opencode -g` to install interactively.
 
 ## Skills
 
-28 skills in 7 categories. The **When to use** column mirrors each skill's
+29 skills in 7 categories. The **When to use** column mirrors each skill's
 trigger description, so you can see when the agent picks it up. Skills marked
 🔒 are manual-invocation only: load them with `@skill-id` (OpenCode) or
 `/skill-id` (Claude Code).
@@ -61,6 +61,7 @@ trigger description, so you can see when the agent picks it up. Skills marked
 | `github-templates` | Issue and PR templates, plus `CONTRIBUTING.md`. | Initialising a GitHub project or adding templates. |
 | `node-ci` | GitHub Actions CI for Node.js and Bun. Typecheck, tests, draft releases, npm publish via OIDC. | Setting up CI for a Node or Bun project. |
 | `draft-release` 🔒 | Draft GitHub release for npm and PyPI projects: version bump, checklist, assets, notes. Never publishes. | Preparing a release for manual review. |
+| `opencode-plugin` 🔒 | OpenCode plugin lifecycle: server hooks, TUI + Desktop UI, shared SDK storage settings, Bun host compatibility, build/test, CI and publishing. | Creating or modifying an OpenCode plugin. |
 
 ### review
 

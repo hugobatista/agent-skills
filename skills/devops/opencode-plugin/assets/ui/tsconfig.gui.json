@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "jsx": "preserve",
+    "jsxImportSource": "solid-js",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "types": ["node", "vite/client"]
+  },
+  "include": [
+    "src/gui.tsx",
+    "src/settings-page.tsx",
+    "src/settings.ts",
+    "src/settings-client.ts",
+    "src/rpc.ts"
+  ],
+  "exclude": []
+}
