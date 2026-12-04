@@ -60,6 +60,15 @@ Every generated workflow must keep these guardrails:
 
 - Do not remove these lines from the templates. Public repositories are free today, but they may become private; the guardrails must already be in place.
 
+### Runner selection
+
+Prefer `ubuntu-slim` for lightweight jobs. It costs one third of the standard Linux runner and runs in an unprivileged container.
+
+- `lint.yml`, `test.yml`, `create_draft_release.yml`, `npm.yml` — `ubuntu-slim`
+- None of these templates need Docker.
+
+`ubuntu-slim` has 1 vCPU and a hard 15-minute job limit. Switch a job to `ubuntu-latest` when it needs Docker, privileged networking, more CPU, or more than 15 minutes. Public repositories do not save money with `ubuntu-slim`; use `ubuntu-latest` if speed matters more than footprint.
+
 ### Badges
 
 After creating workflow files, add corresponding badges to the top of `README.md` in a single row. The GitHub Tag badge is always added.

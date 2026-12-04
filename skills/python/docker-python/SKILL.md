@@ -85,6 +85,8 @@ Read `assets/ghcr.yml.tmpl`, then write it to `.github/workflows/ghcr.yml` (no s
 
 The template includes `timeout-minutes: 30` on the GHCR job. Keep it: multi-arch builds (amd64 + arm64 via QEMU) are the slowest part, and a hung build must not run for the default 360 minutes.
 
+Keep `runs-on: ubuntu-latest` for this workflow. The GHCR job needs Docker Buildx and QEMU, and `ubuntu-slim` has no Docker daemon.
+
 Add the following badge to `README.md`:
 
 ```

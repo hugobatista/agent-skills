@@ -92,6 +92,8 @@ Read `assets/renovate.yml.github.tmpl` and write it to `.github/workflows/renova
 
 The template includes `timeout-minutes: 15` and a workflow-level `concurrency` group with `cancel-in-progress: false`. Keep both: Renovate runs must not overlap, and a stuck run must not consume the default 360-minute job timeout.
 
+Keep `runs-on: ubuntu-latest`: the template runs a Docker container action, and `ubuntu-slim` has no Docker daemon.
+
 The template pins `renovatebot/renovate` to `45.15.1` and `actions/checkout` to `v7.0.1`. Renovate will update its own image and the checkout action once it runs, subject to `minimumReleaseAge`.
 
 The workflow separates env-var setup into dedicated steps so that `act --env VAR=value` overrides pass through for local testing.
