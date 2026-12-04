@@ -32,7 +32,7 @@ Key settings:
 - `pinDigests: true` — converts `@v4` → `@<sha> # v4` for actions and `image:tag` → `image:tag@sha256:digest` for Docker. Keeps digests pinned and auto-updated.
 - `minimumReleaseAge: "5 days"` — prevents brand-new releases from being proposed until a vetting window passes. The template also sets `prCreation: "not-pending"`, `internalChecksFilter: "strict"`, and `internalChecksAsSuccess: true` so no PR is created until the age check is green.
 - `osvVulnerabilityAlerts: true` — monitors OSV.dev for known CVEs.
-- `dependencyDashboard: true` — creates a visibility issue tracking all pending, blocked, and ignored updates.
+- `dependencyDashboard: { enabled: true }` — creates a visibility issue tracking all pending, blocked, and ignored updates. Renovate 45 migrated this option from a boolean.
 - `lockFileMaintenance.enabled: true` with `schedule: ["at any time"]` — refreshes transitive dependencies on every workflow run. Do **not** add a narrow schedule; removing the schedule uses Renovate's default `before 4am on monday`, which can miss the workflow run.
 - `packageRules` — major updates get a `major-update` label, security updates get priority and bypass the age gate, and digest/pinDigest updates keep the 5-day gate.
 
