@@ -34,14 +34,14 @@ Read the project's `pyproject.toml`:
 | Info | Source |
 |------|--------|
 | Python version | `requires-python` field — extract the minor version (e.g. `>=3.12` → `3.12`) |
-| uv version | `[tool.uv] required-version` — extract the bare version (e.g. `"==0.11.18"` → `0.11.18`) |
+| uv version | `[tool.uv] required-version` — extract the bare version (e.g. `">=0.11.18"` → `0.11.18`) |
 | Sync command | If `[dependency-groups]` has a `dev` group, use `uv sync --group dev`; otherwise use `uv sync` |
 
 Then extract the uv version from `[tool.uv] required-version`:
 
 ```bash
 uv_version=$(grep "^required-version" pyproject.toml \
-  | sed 's/.*"\([0-9.]*\)".*/\1/')
+  | sed -E 's/.*"[^0-9]*([0-9.]+)".*/\1/')
 ```
 
 This strips any leading operator (`==`, `>=`, `~=`) and returns the bare version (e.g. `0.11.18`).

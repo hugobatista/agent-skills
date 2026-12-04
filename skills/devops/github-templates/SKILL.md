@@ -134,3 +134,16 @@ Created:
   .github/PULL_REQUEST_TEMPLATE.md
   CONTRIBUTING.md
 ```
+
+## Dependabot configuration
+
+When the project is on GitHub and has dependencies, also write `.github/dependabot.yml` from `assets/dependabot.yml.tmpl`.
+
+Rules:
+
+- **Only the ecosystems in use**: `uv.lock` → `uv`, `package-lock.json`/`pnpm-lock.yaml`/`yarn.lock` → the matching npm ecosystem, plus `github-actions` for the workflows. Adjust `directory` per workspace in monorepos.
+- **Group minor and patch together, never majors.** Majors are proposed one by one so each migration is reviewed and validated separately. `patterns: ["*"]` with `update-types: ["minor", "patch"]` does this; do not add a second catch-all group.
+- **Weekly schedule, `open-pull-requests-limit: 5`, `labels: ["dependencies"]`, `cooldown: default-days: 7`.**
+- **No permanent `ignore` entries.** They hide future updates after upstream fixes the problem. Close bad PRs manually and track blocked dependencies in an issue instead.
+- **Do not run Renovate and Dependabot on the same repo** unless you deliberately want duplicate PRs; pick one.
+- For uv projects, the `[tool.uv] exclude-newer` value must stay short (5 days). A long window makes Dependabot's resolver reject the versions already present in `uv.lock`.

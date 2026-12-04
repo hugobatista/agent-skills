@@ -18,12 +18,12 @@ author: hugobatista
 ## Frameworks & Libraries
 - **CLI**: use [Typer](https://typer.tiangolo.com/) — always fetch latest docs
 - **Web API**: use [FastAPI](https://fastapi.tiangolo.com/) — always fetch latest docs
-- **Dependencies**: `pyproject.toml` + `uv`. Pin the tool version with `required-version` in `[tool.uv]`, exclude fresh deps with `exclude-newer = "30 days"`, and declare the package index explicitly with `[[tool.uv.index]]` (`explicit = true`). For production Docker images, export locked deps with `uv export --no-dev --no-emit-project -o requirements.txt` and install with `pip install --require-hashes`.
+- **Dependencies**: `pyproject.toml` + `uv`. Set `required-version` as a **lower bound** (e.g. `>=0.11.18`), never an exact pin: Dependabot's uv updater fails on exact pins with `tool_version_not_supported`. Use a short `exclude-newer = "5 days"` and declare the package index explicitly with `[[tool.uv.index]]` (`explicit = true`). For production Docker images, export locked deps with `uv export --no-dev --no-emit-project -o requirements.txt` and install with `pip install --require-hashes`.
 - **Build**: hatchling; use hatch when needed
 - **Structure**: packages over monolithic files; no module > 500 lines; no name-prefix modules
 
 ## Testing & Coverage
-- 100% coverage required; no `# pragma: no cover` or `# type: ignore` — fix the
+- Ask the user for the coverage target before scaffolding (100% is the default goal) and set `fail_under` accordingly. Never enable a gate the suite cannot meet: fix coverage or lower the target instead of leaving CI red. No `# pragma: no cover` or `# type: ignore` — fix the
   root cause instead (cast, explicit annotation, restructure). The only exception
   is inherently untypeable code (e.g. SQLAlchemy dynamic attribute access), and
   even then prefer `cast()` or a typed helper.

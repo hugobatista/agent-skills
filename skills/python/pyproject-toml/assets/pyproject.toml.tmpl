@@ -12,8 +12,13 @@ requires-python = ">=3.11"
 projectname = "projectname.cli:main"
 
 [tool.uv]
-required-version = "0.11.18"
-exclude-newer = "30 days"
+# Lower bound, not an exact pin. Dependabot's uv updater ships a fixed
+# uv release; an exact requirement makes every update job fail with
+# `tool_version_not_supported`.
+required-version = ">=0.11.18"
+# Short supply-chain cooldown. A long window makes Dependabot's uv
+# resolver reject versions that are already present in uv.lock.
+exclude-newer = "5 days"
 
 [[tool.uv.index]]
 name = "pypi"
@@ -70,7 +75,7 @@ omit = ["*/__init__.py"]
 [tool.coverage.report]
 show_missing = true
 skip_covered = false
-fail_under = 100
+fail_under = <coverage_target>  # ask the user; see SKILL.md
 exclude_lines = [
     "pragma: no cover",
     "raise AssertionError",
