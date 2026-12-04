@@ -30,11 +30,11 @@ Before creating the config, ask the user for the **git author identity** for Ren
 Key settings:
 
 - `pinDigests: true` — converts `@v4` → `@<sha> # v4` for actions and `image:tag` → `image:tag@sha256:digest` for Docker. Keeps digests pinned and auto-updated.
-- `minimumReleaseAge: "30 days"` — prevents brand-new releases from being proposed until a vetting window passes. The template also sets `prCreation: "not-pending"`, `internalChecksFilter: "strict"`, and `internalChecksAsSuccess: true` so no PR is created until the age check is green.
+- `minimumReleaseAge: "5 days"` — prevents brand-new releases from being proposed until a vetting window passes. The template also sets `prCreation: "not-pending"`, `internalChecksFilter: "strict"`, and `internalChecksAsSuccess: true` so no PR is created until the age check is green.
 - `osvVulnerabilityAlerts: true` — monitors OSV.dev for known CVEs.
 - `dependencyDashboard: true` — creates a visibility issue tracking all pending, blocked, and ignored updates.
 - `lockFileMaintenance.enabled: true` — refreshes transitive dependencies. Do **not** add a narrow schedule unless you have verified that the workflow actually runs inside that window.
-- `packageRules` — major updates get a `major-update` label, security updates get priority and bypass the age gate, and digest/pinDigest updates keep the 30-day gate.
+- `packageRules` — major updates get a `major-update` label, security updates get priority and bypass the age gate, and digest/pinDigest updates keep the 5-day gate.
 
 ### Labels
 
@@ -88,7 +88,7 @@ Otherwise Renovate replaces `:latest` in the examples with an immutable digest, 
 
 ### GitHub (self-hosted)
 
-Read `assets/renovate.yml.github.tmpl` and write it to `.github/workflows/renovate.yml` (no substitutions — pinned defaults for `actions/checkout` and `renovatebot/renovate`). Check for newer versions > 30 days old and update if needed.
+Read `assets/renovate.yml.github.tmpl` and write it to `.github/workflows/renovate.yml` (no substitutions — pinned defaults for `actions/checkout` and `renovatebot/renovate`). Check for newer versions > 5 days old and update if needed.
 
 The template pins `renovatebot/renovate` to `44.151.0` and `actions/checkout` to `v7.0.1`. Renovate will update its own image and the checkout action once it runs, subject to `minimumReleaseAge`.
 
@@ -205,7 +205,7 @@ With this gate, recent updates stay in the Dependency Dashboard without a PR. Wh
 
 ### Security updates
 
-Strict filtering also suppresses security updates to versions younger than 30 days. Bypass the age gate for security updates by adding this to the security package rule:
+Strict filtering also suppresses security updates to versions younger than 5 days. Bypass the age gate for security updates by adding this to the security package rule:
 
 ```json
 "minimumReleaseAge": null
@@ -307,7 +307,7 @@ Replace `owner/repo` with your repository path and `<token>` with a PAT that has
 - **Dependency Dashboard shows "Awaiting Schedule" forever:** the Renovate schedule does not overlap with the workflow run time. Remove the narrow schedule or widen it.
 - **No PR for a recent update:** expected with `internalChecksFilter: "strict"`. The update stays in the Dependency Dashboard until it passes `minimumReleaseAge`.
 - **PR creation stalls with `prCreation: "not-pending"`:** add `internalChecksAsSuccess: true` when CI only runs on `pull_request`.
-- **Security update is not proposed:** strict filtering is holding it for 30 days. Add `minimumReleaseAge: null` to the security package rule.
+- **Security update is not proposed:** strict filtering is holding it for 5 days. Add `minimumReleaseAge: null` to the security package rule.
 - **One package blocks a whole group:** give that package its own `groupName`, after the global grouping rule.
 - **No PR for a GHCR digest update:** GHCR has no release timestamp. Use `minimumReleaseAgeBehaviour: "timestamp-optional"` or `minimumReleaseAge: null` for that package.
 - **Renovate cannot update workflow files:** the PAT is missing `Workflows: Read and write`.
