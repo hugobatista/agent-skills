@@ -1,0 +1,7 @@
+# Optional overrides for the draft-release skill.
+# Copy to ~/.config/opencode/skills-config/draft-release/config.toml
+# when that directory exists, otherwise place it beside SKILL.md.
+# Empty values mean auto-detect from the repository.
+
+default_branch = ""
+release_workflow = ""
