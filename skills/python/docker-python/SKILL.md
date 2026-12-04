@@ -83,6 +83,8 @@ If yes:
 
 Read `assets/ghcr.yml.tmpl`, then write it to `.github/workflows/ghcr.yml` (no substitutions needed).
 
+The template includes `timeout-minutes: 30` on the GHCR job. Keep it: multi-arch builds (amd64 + arm64 via QEMU) are the slowest part, and a hung build must not run for the default 360 minutes.
+
 Add the following badge to `README.md`:
 
 ```

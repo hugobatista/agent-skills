@@ -45,6 +45,21 @@ Substitute `<owner>`, `<repo>`, and `<base>` in all workflow files and badges us
 - `.github/workflows/npm.yml` — only if the user opts in (ask first)
 - `renovate.json` — only if the user opted in to Renovate
 
+### Workflow guardrails
+
+Every generated workflow must keep these guardrails:
+
+- **Every job has `timeout-minutes`.** This stops a hung job from running for the 360-minute default and consuming a private repository's included compute. Use lint 10, test 15, npm 15, release 15.
+- **`lint.yml` and `test.yml` have workflow-level `concurrency`** with `cancel-in-progress: true`, so a new push cancels the superseded run:
+
+  ```yaml
+  concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+  ```
+
+- Do not remove these lines from the templates. Public repositories are free today, but they may become private; the guardrails must already be in place.
+
 ### Badges
 
 After creating workflow files, add corresponding badges to the top of `README.md` in a single row. The GitHub Tag badge is always added.
