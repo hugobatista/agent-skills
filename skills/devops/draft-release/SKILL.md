@@ -189,6 +189,20 @@ Good: `The Sessions view no longer crashes when the range is This session.`
 Bad: `Resolved an issue whereby an ambiguous identifier could be encountered
 in the sessions query path.`
 
+Template:
+
+```markdown
+## Fixes
+
+- <one sentence: what changed and what the user gets>
+
+## Dependencies
+
+- <one sentence summary, only when it matters to users>
+
+**Full changelog**: <compare link>
+```
+
 Write the notes to a temporary file, then apply them and keep the draft:
 
 ```bash

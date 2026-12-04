@@ -90,7 +90,7 @@ Otherwise Renovate replaces `:latest` in the examples with an immutable digest, 
 
 Read `assets/renovate.yml.github.tmpl` and write it to `.github/workflows/renovate.yml` (no substitutions — pinned defaults for `actions/checkout` and `renovatebot/renovate`). Check for newer versions > 5 days old and update if needed.
 
-The template pins `renovatebot/renovate` to `44.151.0` and `actions/checkout` to `v7.0.1`. Renovate will update its own image and the checkout action once it runs, subject to `minimumReleaseAge`.
+The template pins `renovatebot/renovate` to `45.15.1` and `actions/checkout` to `v7.0.1`. Renovate will update its own image and the checkout action once it runs, subject to `minimumReleaseAge`.
 
 The workflow separates env-var setup into dedicated steps so that `act --env VAR=value` overrides pass through for local testing.
 
