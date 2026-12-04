@@ -33,7 +33,7 @@ Key settings:
 - `minimumReleaseAge: "5 days"` — prevents brand-new releases from being proposed until a vetting window passes. The template also sets `prCreation: "not-pending"`, `internalChecksFilter: "strict"`, and `internalChecksAsSuccess: true` so no PR is created until the age check is green.
 - `osvVulnerabilityAlerts: true` — monitors OSV.dev for known CVEs.
 - `dependencyDashboard: true` — creates a visibility issue tracking all pending, blocked, and ignored updates.
-- `lockFileMaintenance.enabled: true` — refreshes transitive dependencies. Do **not** add a narrow schedule unless you have verified that the workflow actually runs inside that window.
+- `lockFileMaintenance.enabled: true` with `schedule: ["at any time"]` — refreshes transitive dependencies on every workflow run. Do **not** add a narrow schedule; removing the schedule uses Renovate's default `before 4am on monday`, which can miss the workflow run.
 - `packageRules` — major updates get a `major-update` label, security updates get priority and bypass the age gate, and digest/pinDigest updates keep the 5-day gate.
 
 ### Labels
@@ -177,11 +177,12 @@ Prefer:
 
 ```json
 "lockFileMaintenance": {
-  "enabled": true
+  "enabled": true,
+  "schedule": ["at any time"]
 }
 ```
 
-The workflow cadence now controls frequency: daily workflow means daily lockfile check, weekly workflow means weekly. Renovate only opens a PR when the lockfile actually changes. If you need a weekly cadence, change the workflow cron (e.g. `0 4 * * 1`) instead of adding a narrow Renovate schedule.
+`schedule: ["at any time"]` is important: removing the schedule reverts to Renovate's default `before 4am on monday`, which can miss a workflow that runs later. The workflow cadence then controls frequency: daily workflow means daily lockfile check, weekly workflow means weekly. Renovate only opens a PR when the lockfile actually changes. If you need a weekly cadence, change the workflow cron (e.g. `0 4 * * 1`) instead of adding a narrow Renovate schedule.
 
 ## Enforcing minimumReleaseAge before PR creation
 
@@ -308,7 +309,7 @@ Replace `owner/repo` with your repository path and `<token>` with a PAT that has
 
 ## Troubleshooting
 
-- **Dependency Dashboard shows "Awaiting Schedule" forever:** the Renovate schedule does not overlap with the workflow run time. Remove the narrow schedule or widen it.
+- **Dependency Dashboard shows "Awaiting Schedule" forever:** the Renovate schedule does not overlap with the workflow run time. Set `lockFileMaintenance.schedule: ["at any time"]` (or widen the window); removing the schedule reverts to the default `before 4am on monday`.
 - **No PR for a recent update:** expected with `internalChecksFilter: "strict"`. The update stays in the Dependency Dashboard until it passes `minimumReleaseAge`.
 - **PR creation stalls with `prCreation: "not-pending"`:** add `internalChecksAsSuccess: true` when CI only runs on `pull_request`.
 - **Security update is not proposed:** strict filtering is holding it for 5 days. Add `minimumReleaseAge: null` to the security package rule.
