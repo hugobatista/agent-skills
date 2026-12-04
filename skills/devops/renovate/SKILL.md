@@ -122,10 +122,10 @@ A classic PAT with `repo` and `workflow` scopes also works but grants broader ac
 
 ## Docker digests and release timestamps
 
-`minimumReleaseAge` only applies to digest and pinDigest updates when the datasource exposes a release timestamp.
+`minimumReleaseAge` is only enforceable when the registry exposes a release timestamp.
 
-- Docker Hub exposes `tag_last_pushed`, so digest updates for `python`, `node`, etc. are aged correctly.
-- GHCR, Quay, and ECR do not expose release timestamps. With the default `minimumReleaseAgeBehaviour=timestamp-required`, digest updates for those images are held indefinitely.
+- Docker Hub exposes `tag_last_pushed`, so digest and version updates for `python`, `node`, etc. are aged correctly.
+- GHCR, Quay, and ECR do not expose release timestamps. With the default `minimumReleaseAgeBehaviour=timestamp-required`, updates for those images are held indefinitely; `timestamp-optional` only silences the block and still logs a warning.
 
 For images without timestamps, either raise them without an age check:
 
@@ -145,12 +145,12 @@ Or require manual approval through the Dependency Dashboard:
   "matchDatasources": ["docker"],
   "matchPackageNames": ["ghcr.io/your-org/your-image"],
   "matchUpdateTypes": ["major", "minor", "patch"],
-  "minimumReleaseAgeBehaviour": "timestamp-optional",
+  "minimumReleaseAge": null,
   "dependencyDashboardApproval": true
 }
 ```
 
-The second form detects the update but creates a PR only after you approve it in the dashboard. Use it for build tools where you want a human gate but no brittle date-based schedule.
+The second form detects the update and creates a PR only after you approve it in the dashboard. `minimumReleaseAge: null` is required for GHCR/Quay/ECR: `timestamp-optional` only stops the block and still produces the "no releaseTimestamp" warning. Use this for build tools where you want a human gate but no brittle date-based schedule.
 
 ## Lockfile maintenance scheduling
 
@@ -227,7 +227,7 @@ If a package requires Dependency Dashboard approval (for example a GHCR image wi
   "matchDatasources": ["docker"],
   "matchPackageNames": ["ghcr.io/your-org/your-image"],
   "matchUpdateTypes": ["major", "minor", "patch"],
-  "minimumReleaseAgeBehaviour": "timestamp-optional",
+  "minimumReleaseAge": null,
   "dependencyDashboardApproval": true,
   "groupName": "your-image"
 }
@@ -314,7 +314,7 @@ Replace `owner/repo` with your repository path and `<token>` with a PAT that has
 - **PR creation stalls with `prCreation: "not-pending"`:** add `internalChecksAsSuccess: true` when CI only runs on `pull_request`.
 - **Security update is not proposed:** strict filtering is holding it for 5 days. Add `minimumReleaseAge: null` to the security package rule.
 - **One package blocks a whole group:** give that package its own `groupName`, after the global grouping rule.
-- **No PR for a GHCR digest update:** GHCR has no release timestamp. Use `minimumReleaseAgeBehaviour: "timestamp-optional"` or `minimumReleaseAge: null` for that package.
+- **No PR for a GHCR digest/version update:** GHCR has no release timestamp. Use `minimumReleaseAge: null` for that package; `minimumReleaseAgeBehaviour: "timestamp-optional"` only silences the block and still logs a warning.
 - **Renovate cannot update workflow files:** the PAT is missing `Workflows: Read and write`.
 - **Renovate fails to add labels:** create the labels in the repository first.
 - **Docker build fails after a uv image bump:** `required-version` is still exact. Use a range or update both files together.
