@@ -249,12 +249,12 @@ The base template does not enable auto-merge. Enable it only after CI checks and
 
 | Category | Release age | Auto-merge | Platform automerge |
 |---|---|---|---|
-| `devDependencies` + `dependency-groups` | 10 days | yes | `false` |
-| GitHub Actions minor/patch/pin/digest | 5 days | yes | `false` |
+| `devDependencies` + `dependency-groups` (including security) | 10 days; security bypasses the age gate | yes | `false` |
+| GitHub Actions minor/patch/pin/digest (including security) | 5 days; security bypasses the age gate | yes | `false` |
 | Docker digest | 5 days (Docker Hub) / null (GHCR) | yes | `false` |
 | `pin` / `pinDigest` | none | yes | `true` |
 | `lockFileMaintenance` | none | yes | `true` |
-| runtime, major, security | — | no | — |
+| runtime deps, majors, and security updates outside devDependencies/actions | — | no | — |
 
 Use `automergeStrategy: "merge-commit"`. The allowed values are `auto`, `fast-forward`, `merge-commit`, `rebase`, `rebase-merge`, `squash`; `"merge"` is invalid. Avoid rebase/rebase-merge for Renovate PRs: they rewrite commits and can lose verified signatures.
 
@@ -303,6 +303,9 @@ Important interactions:
 - `internalChecksFilter: "flexible"` is needed to create an early PR for a pending version; it can cause flapping. Test it in a pilot.
 - Python dependency groups use `depType: "dependency-groups"`, not `devDependencies`.
 - In repositories without CI, do not enable full auto-merge. If the user accepts the risk, use `platformAutomerge: false` and do not create a required-check illusion.
+- The security rule sets `minimumReleaseAge: null`, labels, priority, and `groupName`, but **not** `automerge`. Security updates therefore inherit the `automerge`/`platformAutomerge` settings from the matching devDependencies, actions, or pins rule. Runtime and major security updates remain manual.
+- A grouped branch auto-merges only when every update in the group is auto-merge-eligible (`config.automerge = config.upgrades.every((upgrade) => upgrade.automerge)`). A security group that contains a runtime or major update stays manual.
+- To make all security updates manual, add `"automerge": false` to the security rule. To make all of them automatic, add `"automerge": true` (not recommended: it includes runtime and major updates).
 
 For lockfile maintenance, set `prCreation: "immediate"` and `automerge: true` inside the `lockFileMaintenance` object; it inherits `platformAutomerge: true`:
 
@@ -331,13 +334,21 @@ Use `/^dev(\\/.*)?$/` to match `dev` and `dev/*`. To limit auto-merge to the mai
 
 ## Security updates
 
-Strict filtering also suppresses security updates to versions younger than 5 days. Bypass the age gate for security updates by adding this to the security package rule:
+Strict filtering also suppresses security updates to versions younger than 5 days. Bypass the age gate for security updates with `minimumReleaseAge: null` in the security package rule:
 
 ```json
-"minimumReleaseAge": null
+{
+  "matchCategories": ["security"],
+  "labels": ["dependencies", "security"],
+  "prPriority": 10,
+  "groupName": "security updates",
+  "minimumReleaseAge": null
+}
 ```
 
-Security PRs are then created immediately and remain gated by review.
+Security PRs are created immediately. Auto-merge is **not** set by this rule: `packageRules` are merged, so security updates in `devDependencies`/`dependency-groups` and GitHub Actions inherit the `automerge`/`platformAutomerge` settings from their respective rules. Runtime dependencies and major security updates remain manual.
+
+A grouped security PR only auto-merges if **every** update in the group is auto-merge-eligible; one runtime or major update keeps the whole group manual. Add `"automerge": false` to the security rule if you want all security updates reviewed manually.
 
 ### GitHub vulnerability alerts
 
@@ -462,7 +473,10 @@ Only for standalone, add a short "Dependency updates" section with the local `ac
 - **Renovate cannot update workflow files:** the token or App is missing `Workflows: Read and write`.
 - **Renovate fails to add labels:** create the labels in the repository first.
 - **Docker build fails after a uv image bump:** `required-version` is still exact. Use a range or update both files together.
+- **A PR says "Automerge: Disabled by config":** check the update type. Majors, runtime deps, and security updates outside devDependencies/actions are manual by design.
+- **GitHub shows no auto-merge request but the PR was merged:** with `platformAutomerge: false`, Renovate merges directly and `autoMergeRequest` stays empty. The PR body and merge commit are the reliable signals.
 - **Auto-merge does not happen:** check `automergeStrategy` (`merge-commit`), the per-rule `platformAutomerge`, and whether the release age or CI checks are still pending.
+- **Security PRs auto-merge unexpectedly:** the security rule does not set `automerge`; it inherits from the devDependencies/actions rules. Add `"automerge": false` to the security rule to keep them manual.
 - **Python devDependencies are not auto-merged:** match both `devDependencies` and `dependency-groups`.
 - **Base branch is not processed:** `baseBranchPatterns` must be in the default branch config; regexes must start and end with `/`; use `matchBaseBranches` to scope auto-merge.
 - **`automergeStrategy: "merge"` is rejected:** use `merge-commit`.
