@@ -14,10 +14,11 @@ author: hugobatista
 
 ## Dockerfile
 
-Read `assets/Dockerfile.tmpl`, replace `appname`, and write it to the project root.
+Read `assets/Dockerfile.tmpl`, replace `appname`, set the Python base tag to the project's `.python-version` minor (resolve the current patch and digest), and write it to the project root.
 
 Key patterns:
 - uv image pinned to `tag@sha256:digest` — guarantees the exact uv version; update the digest when a new stable release has been available for > 30 days
+- The `python` base image must use the same minor as `.python-version` (e.g. `.python-version` 3.12 → `python:3.12.x-slim`). Renovate updates both; do not pin a different Python minor.
 - `ARG UID=1000 GID=1000 APP_USER=appuser` — configurable at build time via `--build-arg UID=568`
 - Privileged RUN (package installs, user creation, app directory) happens **before** `USER`
 - `COPY --chown=${UID}:${GID}` sets ownership at build time — no runtime `chown` needed

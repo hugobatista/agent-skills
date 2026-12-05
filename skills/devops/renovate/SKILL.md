@@ -81,6 +81,35 @@ This captures both `docker-compose.yml` and example files like `docker-compose.y
 
 The old `fileMatch` key is deprecated; use `managerFilePatterns`.
 
+#### Python runtime
+
+If the repository pins Python in `.python-version` and a Dockerfile, add both rules:
+
+```json
+{
+  "description": "Python runtime: bump to the latest; requires-python follows in the same group",
+  "matchDatasources": ["docker"],
+  "matchPackageNames": ["python"],
+  "matchUpdateTypes": ["major", "minor"],
+  "groupName": "Python runtime",
+  "automerge": false,
+  "labels": ["dependencies", "python-runtime"]
+},
+{
+  "description": "Bump requires-python together with the Python runtime",
+  "matchDatasources": ["python-version"],
+  "matchDepTypes": ["requires-python"],
+  "rangeStrategy": "bump",
+  "groupName": "Python runtime",
+  "automerge": false,
+  "labels": ["dependencies", "python-runtime"]
+}
+```
+
+`pep621` extracts `requires-python` with `pep440` versioning. The default `rangeStrategy: auto` leaves the `>=` lower bound unchanged; `rangeStrategy: "bump"` updates it. Do not combine `matchUpdateTypes` with `rangeStrategy` in the same package rule — Renovate rejects it. Because `matchUpdateTypes` cannot be set on that rule, it also applies to patch releases, so the floor may move to the latest patch. The shared `groupName` should group the `.python-version`, Dockerfile, and `requires-python` updates into one PR; verify this on the first run and create the `python-runtime` label before that run.
+
+Do not set `[tool.ruff] target-version` (Ruff infers from `requires-python`) or `[tool.mypy] python_version` (mypy uses the interpreter selected by `.python-version`).
+
 ### Custom managers
 
 Custom regex managers can handle edge cases not covered by built-in managers. See https://docs.renovatebot.com/configuration-options/#custommanagers.

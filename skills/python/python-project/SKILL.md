@@ -71,6 +71,9 @@ build/
 .env
 ```
 
+Write `.python-version` with the runtime minor (e.g. `3.12`). `uv` reads it
+automatically; do not hardcode Python versions in workflows or tool configs.
+
 ## Documentation example
 ```python
 

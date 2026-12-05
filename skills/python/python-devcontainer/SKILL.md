@@ -33,9 +33,11 @@ Read the project's `pyproject.toml`:
 
 | Info | Source |
 |------|--------|
-| Python version | `requires-python` field — extract the minor version (e.g. `>=3.12` → `3.12`) |
+| Python version | `.python-version` (preferred) — extract the minor (e.g. `3.12`); fall back to `requires-python` |
 | uv version | `[tool.uv] required-version` — extract the bare version (e.g. `">=0.11.18"` → `0.11.18`) |
 | Sync command | If `[dependency-groups]` has a `dev` group, use `uv sync --group dev`; otherwise use `uv sync` |
+
+`.python-version` is the runtime source; Renovate updates it. Use its minor for the devcontainer image.
 
 Then extract the uv version from `[tool.uv] required-version`:
 

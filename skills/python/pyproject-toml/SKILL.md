@@ -31,6 +31,8 @@ Read `assets/pyproject.toml.tmpl`. Replace `AUTHOR_PLACEHOLDER` with the confirm
   explicit = true
   ```
 
+- Do not set `[tool.mypy] python_version` or `[tool.ruff] target-version`: mypy uses the interpreter selected by `.python-version`, and Ruff infers its target from `requires-python`. Renovate bumps `.python-version`, the Dockerfile and `requires-python` together.
+
 ### Required sections — verify each exists after substitution
 
 Read the written file back and confirm every section below is present. The `.tmpl` file is the authoritative source — do not skip, merge, or drop any section.

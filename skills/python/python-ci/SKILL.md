@@ -12,6 +12,7 @@ author: hugobatista
 | Requirement | Check | If missing |
 |---|---|---|
 | Python project with `pyproject.toml` | Read the file | Create the project first with `python-project` |
+| `.python-version` | Read the file | Create it with `python-project` |
 | GitHub hosting is intended | Ask the user | Skip workflow creation |
 | Optional defaults (`github_owner`, `github_url_base`) | Read `config.toml` from `~/.config/opencode/skills-config/python-ci/` when that directory exists, otherwise the skill directory | Ask the user and write the file |
 | `act` (optional, for local runs) | `act --version` | Omit the local CI section from the README |
@@ -34,6 +35,8 @@ When scaffolding a new Python project, or when adding CI to an existing one:
    If yes, ask the user to invoke the `renovate` skill (it is manual-only).
    The skill asks whether to create only `renovate.json` or also a standalone
    `.github/workflows/renovate.yml`, and which authentication mode to use.
+
+If `.python-version` is missing, create it with the minor version from `requires-python` (e.g. `>=3.12` → `3.12`) before writing the workflows. `uv` and the workflow templates rely on it.
 
 Substitute `<owner>`, `<repo>`, `<package>`, and `<base>` in all workflow files and badges using the values gathered above.
 
@@ -59,6 +62,8 @@ Every generated workflow must keep these guardrails:
   ```
 
 - Do not remove these lines from the templates. Public repositories are free today, but they may become private; the guardrails must already be in place.
+
+- **Python version comes from `.python-version`.** The templates use `setup-uv` without `python-version`; `uv` reads the file. If a workflow needs `actions/setup-python`, use `python-version-file: .python-version`. Never hardcode a `python-version:` input.
 
 ### Runner selection
 
