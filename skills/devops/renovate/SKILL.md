@@ -31,7 +31,8 @@ Key settings:
 
 - `pinDigests: true` — converts `@v4` → `@<sha> # v4` for actions and `image:tag` → `image:tag@sha256:digest` for Docker. Keeps digests pinned and auto-updated.
 - `minimumReleaseAge: "5 days"` — prevents brand-new releases from being proposed until a vetting window passes. The template also sets `prCreation: "not-pending"`, `internalChecksFilter: "strict"`, and `internalChecksAsSuccess: true` so no PR is created until the age check is green.
-- `osvVulnerabilityAlerts: true` — monitors OSV.dev for known CVEs.
+- `osvVulnerabilityAlerts: true` — monitors OSV.dev for known CVEs in direct dependencies.
+- `vulnerabilityAlerts` — reads GitHub Dependabot alerts, including transitive dependencies, and raises fix PRs. Requires Dependabot alerts to be enabled and the GitHub App to have `Dependabot alerts: read`. Set `prConcurrentLimit` inside it to cap the number of fix PRs; the default `0` means no limit. Do not put `prPriority` inside `vulnerabilityAlerts` — it is only valid in `packageRules`.
 - `dependencyDashboard: { enabled: true }` — creates a visibility issue tracking all pending, blocked, and ignored updates. Renovate 45 migrated this option from a boolean.
 - `lockFileMaintenance.enabled: true` with `schedule: ["at any time"]` — refreshes transitive dependencies on every workflow run. Do **not** add a narrow schedule; removing the schedule uses Renovate's default `before 4am on monday`, which can miss the workflow run.
 - `packageRules` — major updates get a `major-update` label, security updates get priority and bypass the age gate, and digest/pinDigest updates keep the 5-day gate.
@@ -217,6 +218,28 @@ Strict filtering also suppresses security updates to versions younger than 5 day
 ```
 
 Security PRs are then created immediately and remain gated by review.
+
+#### GitHub vulnerability alerts
+
+`vulnerabilityAlerts` is separate from `osvVulnerabilityAlerts`:
+
+- `osvVulnerabilityAlerts` queries OSV.dev for direct dependencies (and `pep621`/uv transitive dependencies).
+- `vulnerabilityAlerts` reads GitHub Dependabot alerts and covers transitive dependencies too. It needs Dependabot alerts enabled and `Dependabot alerts: read` on the GitHub App.
+
+Vulnerability PRs ignore `schedule`, `prHourlyLimit`, `prConcurrentLimit` and `commitHourlyLimit` by default. The only cap is `prConcurrentLimit` **inside** `vulnerabilityAlerts`:
+
+```json
+"vulnerabilityAlerts": {
+  "enabled": true,
+  "labels": ["dependencies", "security"],
+  "minimumReleaseAge": null,
+  "prConcurrentLimit": 5
+}
+```
+
+Use a lower cap for repositories with many alerts. `minimumReleaseAge: null` is already the default for vulnerability alerts, but keeping it explicit documents the intent. Do **not** set `prPriority` inside `vulnerabilityAlerts`: it is rejected by the schema. Put `prPriority` in a `packageRules` entry instead.
+
+If an alert has no usable fix (for example, an upstream package pins the vulnerable dependency exactly), add the dependency to `ignoreDeps` or disable it with a `packageRules` entry that sets `enabled: false`. Renovate logs `Dependency: <name>, is ignored` and creates no PR for it.
 
 ### Keep a package in its own group
 
