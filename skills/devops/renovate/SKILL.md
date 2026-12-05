@@ -83,30 +83,34 @@ The old `fileMatch` key is deprecated; use `managerFilePatterns`.
 
 #### Python runtime
 
-If the repository pins Python in `.python-version` and a Dockerfile, add both rules:
+If the repository pins Python in `.python-version` (and optionally a Dockerfile), add both rules:
 
 ```json
 {
-  "description": "Python runtime: bump to the latest; requires-python follows in the same group",
+  "description": "Python runtime: atomic runtime + requires-python update; no age gate because the datasources have different timestamps; never automerged",
   "matchDatasources": ["docker"],
   "matchPackageNames": ["python"],
   "matchUpdateTypes": ["major", "minor"],
   "groupName": "Python runtime",
+  "minimumReleaseAge": null,
   "automerge": false,
   "labels": ["dependencies", "python-runtime"]
 },
 {
-  "description": "Bump requires-python together with the Python runtime",
+  "description": "Bump requires-python with the runtime; same atomic group and no age gate; never automerged",
   "matchDatasources": ["python-version"],
   "matchDepTypes": ["requires-python"],
   "rangeStrategy": "bump",
   "groupName": "Python runtime",
+  "minimumReleaseAge": null,
   "automerge": false,
   "labels": ["dependencies", "python-runtime"]
 }
 ```
 
-`pep621` extracts `requires-python` with `pep440` versioning. The default `rangeStrategy: auto` leaves the `>=` lower bound unchanged; `rangeStrategy: "bump"` updates it. Do not combine `matchUpdateTypes` with `rangeStrategy` in the same package rule — Renovate rejects it. Because `matchUpdateTypes` cannot be set on that rule, it also applies to patch releases, so the floor may move to the latest patch. The shared `groupName` should group the `.python-version`, Dockerfile, and `requires-python` updates into one PR; verify this on the first run and create the `python-runtime` label before that run.
+`pyenv` extracts `.python-version` as a `docker` dependency named `python`, so the first rule covers it as well as Dockerfile tags. `pep621` extracts `requires-python` with `pep440` versioning. The default `rangeStrategy: auto` leaves the `>=` lower bound unchanged; `rangeStrategy: "bump"` updates it. Do not combine `matchUpdateTypes` with `rangeStrategy` in the same package rule — Renovate rejects it. Because `matchUpdateTypes` cannot be set on that rule, it also applies to patch releases, so the floor may move to the latest patch.
+
+`minimumReleaseAge: null` is required on both rules. Docker tags and Python releases have independent timestamps; with the age gate active, Renovate can consider the runtime update pending while the `requires-python` update is old enough. `generateBranchConfig()` then removes the pending runtime update from the group, leaving a floor-only PR whose `requires-python` cannot be satisfied by `.python-version`; `uv lock` fails. Disabling the age gate keeps the branch atomic. The group is never automerged, so a human still reviews it after the release has aged. Create the `python-runtime` label before the first run.
 
 Do not set `[tool.ruff] target-version` (Ruff infers from `requires-python`) or `[tool.mypy] python_version` (mypy uses the interpreter selected by `.python-version`).
 
