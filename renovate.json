@@ -135,5 +135,5 @@
     "skills/**/assets/**"
   ],
   "platformAutomerge": false,
-  "automergeStrategy": "merge-commit"
+  "automergeStrategy": "squash"
 }
