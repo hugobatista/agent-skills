@@ -12,10 +12,7 @@ on:
   schedule:
     - cron: '0 4 * * *'
 
-permissions:
-  contents: write
-  pull-requests: write
-  issues: write
+permissions: {}
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -30,9 +27,19 @@ jobs:
     timeout-minutes: 15
 
     steps:
+      - name: Create GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          token: ${{ steps.app-token.outputs.token }}
           fetch-depth: 1
 
       - name: Set dry-run mode
@@ -41,9 +48,10 @@ jobs:
 
       - name: Set repository
         run: |
-          if [ -z "${RENOVATE_REPOSITORIES:-}" ]; then
-            echo "RENOVATE_REPOSITORIES=${{ github.repository }}" >> "$GITHUB_ENV"
-          fi
+          echo "RENOVATE_AUTODISCOVER=false" >> "$GITHUB_ENV"
+          echo "RENOVATE_REPOSITORIES=${{ github.repository }}" >> "$GITHUB_ENV"
+          echo "RENOVATE_REQUIRE_CONFIG=required" >> "$GITHUB_ENV"
+          echo "RENOVATE_ONBOARDING=false" >> "$GITHUB_ENV"
 
       - name: Set LOG_LEVEL
         run: |
@@ -55,4 +63,5 @@ jobs:
         uses: docker://ghcr.io/renovatebot/renovate:45.15.1@sha256:0d37a781904ab1b7823111381afae912a12b669ea88ef7f63cd52fceb032158e
         env:
           RENOVATE_CONFIG_FILE: renovate.json
-          RENOVATE_TOKEN: ${{ secrets.RENOVATE_TOKEN }}
+          RENOVATE_TOKEN: ${{ steps.app-token.outputs.token }}
+          RENOVATE_PLATFORM_COMMIT: enabled

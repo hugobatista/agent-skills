@@ -1,6 +1,6 @@
 ---
 name: renovate
-description: 'Use when creating or modifying Renovate configuration for automated dependency management. Covers renovate.json config and a GitHub Actions workflow template for supply-chain hardened dependency updates.'
+description: 'Use when creating or modifying Renovate configuration for automated dependency management. Covers renovate.json and optional standalone GitHub Actions workflows with GitHub App or PAT authentication.'
 author: hugobatista
 disable-model-invocation: true
 metadata:
@@ -12,20 +12,33 @@ metadata:
 | Requirement | Check | If missing |
 |---|---|---|
 | Target repository | `git rev-parse --is-inside-work-tree` | Run inside the repository |
-| GitHub repository | `git remote get-url origin` contains `github.com` | This skill only ships a GitHub Actions workflow |
-| Optional defaults (`renovate_git_author`, `renovate_timezone`) | Read `config.toml` from `~/.config/opencode/skills-config/renovate/` when that directory exists, otherwise the skill directory | Ask the user and write the file |
+| GitHub repository | `git remote get-url origin` contains `github.com` | This skill targets GitHub repositories only |
+| Optional defaults (`renovate_timezone`; `renovate_git_author` for PAT mode) | Read `config.toml` from `~/.config/opencode/skills-config/renovate/` when that directory exists, otherwise the skill directory | Ask the user and write the file |
 
 ## When to use Renovate
 
 Use Renovate for supply-chain hardened dependency management on GitHub — action SHA pinning, Docker digest pinning, minimum release age, and OSV vulnerability alerts.
 
+## Choose the run mode
+
+Ask the user:
+
+> Do you want Renovate to run only through an existing central runner (config only), or should this repository include its own GitHub Actions workflow (standalone)?
+
+- **Config only** — create `renovate.json` and labels only. Do not create a workflow, `RENOVATE_TOKEN`, or `gitAuthor`; the central runner owns the bot identity.
+- **Standalone** — also create `.github/workflows/renovate.yml`. Ask the authentication mode:
+  - **GitHub App (default)** — create a GitHub App, install it on the repository, store `APP_CLIENT_ID` as a variable and `APP_PRIVATE_KEY` as a secret. The workflow mints a token and uses the App bot identity; commits are verified; no `gitAuthor`.
+  - **PAT (fallback)** — store `RENOVATE_TOKEN` as a fine-grained PAT; add `gitAuthor` with a verified email because the commits are made on behalf of that identity.
+
+Do not assume a central runner exists. Do not mention any specific orchestrator name.
+
 ## Config template
 
 Read `assets/renovate.json.tmpl`, replace `<timezone>` with your IANA timezone (e.g. `"Europe/Lisbon"`), and write it to the project root as `renovate.json`.
 
-Read `config.toml` from the skill's config directory (`~/.config/opencode/skills-config/renovate/` if it exists, otherwise the skill directory). If it exists, extract `renovate_git_author` and `renovate_timezone` for defaults. If not, ask the user for their git author identity and timezone, and write both values to `config.toml` (one-time setup).
+Read `config.toml` from the skill's config directory (`~/.config/opencode/skills-config/renovate/` if it exists, otherwise the skill directory). If it exists, use `renovate_timezone` as the default. If not, ask the user for their timezone and write it to `config.toml` (one-time setup).
 
-Before creating the config, ask the user for the **git author identity** for Renovate commits. Default: `<renovate_git_author from config>`. This email must be verified on the user's GitHub account to avoid "Unverified" commit badges. Replace `<git-author>` with the chosen value (e.g. `"Renovate Bot <bot@example.com>"`).
+Do not add `gitAuthor` in the default config. Only the standalone PAT mode needs it; see [Standalone workflow](#standalone-workflow-optional). The GitHub App and central-runner modes use their own bot identity.
 
 Key settings:
 
@@ -35,7 +48,7 @@ Key settings:
 - `vulnerabilityAlerts` — reads GitHub Dependabot alerts, including transitive dependencies, and raises fix PRs. Requires Dependabot alerts to be enabled and the GitHub App to have `Dependabot alerts: read`. Set `prConcurrentLimit` inside it to cap the number of fix PRs; the default `0` means no limit. Do not put `prPriority` inside `vulnerabilityAlerts` — it is only valid in `packageRules`.
 - `dependencyDashboard: { enabled: true }` — creates a visibility issue tracking all pending, blocked, and ignored updates. Renovate 45 migrated this option from a boolean.
 - `lockFileMaintenance.enabled: true` with `schedule: ["at any time"]` — refreshes transitive dependencies on every workflow run. Do **not** add a narrow schedule; removing the schedule uses Renovate's default `before 4am on monday`, which can miss the workflow run.
-- `packageRules` — major updates get a `major-update` label, security updates get priority and bypass the age gate, and digest/pinDigest updates keep the 5-day gate.
+- `packageRules` — major updates get a `major-update` label, security updates get priority and bypass the age gate, digest updates keep the 5-day gate, and `pin`/`pinDigest` updates are immediate. Auto-merge is opt-in; see [Auto-merge](#auto-merge).
 
 ### Labels
 
@@ -85,21 +98,44 @@ If the project publishes its own image and references it in compose examples wit
 
 Otherwise Renovate replaces `:latest` in the examples with an immutable digest, which defeats the purpose of the example.
 
-## Workflow template
+## Standalone workflow (optional)
 
-### GitHub (self-hosted)
+Only use this section if the user chose **standalone**.
 
-Read `assets/renovate.yml.github.tmpl` and write it to `.github/workflows/renovate.yml` (no substitutions — pinned defaults for `actions/checkout` and `renovatebot/renovate`). Check for newer versions > 5 days old and update if needed.
+### GitHub App (default)
 
-The template includes `timeout-minutes: 15` and a workflow-level `concurrency` group with `cancel-in-progress: false`. Keep both: Renovate runs must not overlap, and a stuck run must not consume the default 360-minute job timeout.
+Read `assets/renovate.yml.github-app.tmpl` and write it to `.github/workflows/renovate.yml` (no substitutions). Check for newer pinned versions (> 5 days old) and update if needed. The template:
 
-Keep `runs-on: ubuntu-latest`: the template runs a Docker container action, and `ubuntu-slim` has no Docker daemon.
+- mints a short-lived token with `actions/create-github-app-token`;
+- checks out the repository with that token;
+- runs Renovate with `RENOVATE_TOKEN` set to the App token and `RENOVATE_PLATFORM_COMMIT=enabled`;
+- sets `RENOVATE_AUTODISCOVER=false`, `RENOVATE_REPOSITORIES=${{ github.repository }}`, `RENOVATE_REQUIRE_CONFIG=required`, and `RENOVATE_ONBOARDING=false`.
 
-The template pins `renovatebot/renovate` to `45.15.1` and `actions/checkout` to `v7.0.1`. Renovate will update its own image and the checkout action once it runs, subject to `minimumReleaseAge`.
+Create a GitHub App (no webhook), install it on the repository, and set:
 
-The workflow separates env-var setup into dedicated steps so that `act --env VAR=value` overrides pass through for local testing.
+- `APP_CLIENT_ID` — repository variable;
+- `APP_PRIVATE_KEY` — repository secret (the App private key).
 
-Requires `RENOVATE_TOKEN` as a repository secret. Create a **fine-grained PAT** at:
+The App needs these repository permissions:
+
+| Permission | Access |
+|---|---|
+| Checks | Read and write |
+| Commit statuses | Read and write |
+| Contents | Read and write |
+| Dependabot alerts | Read-only |
+| Issues | Read and write |
+| Metadata | Read-only |
+| Pull requests | Read and write |
+| Workflows | Read and write |
+
+`Workflows: Read and write` is required to update files under `.github/workflows/`. The App bot identity is used for commits; do not add `gitAuthor`.
+
+The template includes `timeout-minutes: 15` and a workflow-level `concurrency` group with `cancel-in-progress: false`. Keep both: Renovate runs must not overlap, and a stuck run must not consume the default 360-minute job timeout. Keep `runs-on: ubuntu-latest`: the template runs a Docker container action, and `ubuntu-slim` has no Docker daemon.
+
+### PAT (fallback)
+
+Read `assets/renovate.yml.pat.tmpl` and write it to `.github/workflows/renovate.yml`. Store `RENOVATE_TOKEN` as a repository secret with a **fine-grained PAT**:
 
 ```
 https://github.com/settings/personal-access-tokens/new
@@ -115,11 +151,9 @@ https://github.com/settings/personal-access-tokens/new
 | Pull requests | Read and write |
 | Workflows | Read and write |
 
-`Workflows` is required if Renovate should update files under `.github/workflows/`. Without it, action updates fail.
+For organisation-owned repositories, also grant `Members: Read-only` at the organisation level. A classic PAT with `repo` and `workflow` scopes also works but grants broader access.
 
-For organisation-owned repositories, also grant `Members: Read-only` at the organisation level.
-
-A classic PAT with `repo` and `workflow` scopes also works but grants broader access.
+Add `gitAuthor` to `renovate.json` with the user's verified email, for example `"Renovate Bot <bot@example.com>"`. Without a verified email, commits can show as unverified. The PAT mode does not set `RENOVATE_PLATFORM_COMMIT`.
 
 ## Docker digests and release timestamps
 
@@ -209,7 +243,93 @@ Use the Renovate-side gate instead:
 
 With this gate, recent updates stay in the Dependency Dashboard without a PR. When the release passes `minimumReleaseAge`, Renovate creates the PR on a later run.
 
-### Security updates
+## Auto-merge
+
+The base template does not enable auto-merge. Enable it only after CI checks and branch protection are in place.
+
+| Category | Release age | Auto-merge | Platform automerge |
+|---|---|---|---|
+| `devDependencies` + `dependency-groups` | 10 days | yes | `false` |
+| GitHub Actions minor/patch/pin/digest | 5 days | yes | `false` |
+| Docker digest | 5 days (Docker Hub) / null (GHCR) | yes | `false` |
+| `pin` / `pinDigest` | none | yes | `true` |
+| `lockFileMaintenance` | none | yes | `true` |
+| runtime, major, security | — | no | — |
+
+Use `automergeStrategy: "merge-commit"`. The allowed values are `auto`, `fast-forward`, `merge-commit`, `rebase`, `rebase-merge`, `squash`; `"merge"` is invalid. Avoid rebase/rebase-merge for Renovate PRs: they rewrite commits and can lose verified signatures.
+
+```json
+"platformAutomerge": true,
+"automergeStrategy": "merge-commit",
+"packageRules": [
+  {
+    "matchDepTypes": ["devDependencies", "dependency-groups"],
+    "matchUpdateTypes": ["minor", "patch"],
+    "groupName": "dev dependencies",
+    "minimumReleaseAge": "10 days",
+    "internalChecksFilter": "flexible",
+    "prCreation": "immediate",
+    "automerge": true,
+    "platformAutomerge": false
+  },
+  {
+    "matchManagers": ["github-actions"],
+    "matchUpdateTypes": ["minor", "patch", "pin", "pinDigest", "digest"],
+    "groupName": "GitHub Actions",
+    "automerge": true,
+    "platformAutomerge": false
+  },
+  {
+    "matchDatasources": ["docker"],
+    "matchUpdateTypes": ["digest", "pinDigest"],
+    "groupName": "Docker images",
+    "automerge": true,
+    "platformAutomerge": false
+  },
+  {
+    "matchUpdateTypes": ["pin", "pinDigest"],
+    "automerge": true,
+    "platformAutomerge": true
+  }
+]
+```
+
+Important interactions:
+
+- Place these rules after the global non-major group so the more specific `groupName` overrides it.
+- `prNotPendingHours` is disabled when `minimumReleaseAge` is non-zero. You cannot create a PR at 5 days and auto-merge at 30 days with a single `minimumReleaseAge`.
+- `automerge` + `minimumReleaseAge` creates the PR early and holds auto-merge until `renovate/stability-days` passes. With `platformAutomerge: false`, Renovate merges on the next run after the age; with a weekly workflow, expect 10–16 days.
+- Do **not** make `renovate/stability-days` a required check: it only exists on Renovate PRs and would block human PRs.
+- `internalChecksFilter: "flexible"` is needed to create an early PR for a pending version; it can cause flapping. Test it in a pilot.
+- Python dependency groups use `depType: "dependency-groups"`, not `devDependencies`.
+- In repositories without CI, do not enable full auto-merge. If the user accepts the risk, use `platformAutomerge: false` and do not create a required-check illusion.
+
+For lockfile maintenance, set `prCreation: "immediate"` and `automerge: true` inside the `lockFileMaintenance` object; it inherits `platformAutomerge: true`:
+
+```json
+"lockFileMaintenance": {
+  "enabled": true,
+  "schedule": ["at any time"],
+  "prCreation": "immediate",
+  "automerge": true
+}
+```
+
+## Base branches
+
+To process additional branches, set `baseBranchPatterns` in the **default branch** `renovate.json`. Exact names and regexes are supported:
+
+```json
+"baseBranchPatterns": ["main", "next"]
+```
+
+```json
+"baseBranchPatterns": ["main", "/^dev\\/.*/"]
+```
+
+Use `/^dev(\\/.*)?$/` to match `dev` and `dev/*`. To limit auto-merge to the main branch, add `matchBaseBranches: ["main"]` to the auto-merge rules. Extra base branches run the same config; they do not read their own `renovate.json` unless `useBaseBranchConfig` is configured. More base branches increase the run time, so watch the workflow timeout.
+
+## Security updates
 
 Strict filtering also suppresses security updates to versions younger than 5 days. Bypass the age gate for security updates by adding this to the security package rule:
 
@@ -219,7 +339,7 @@ Strict filtering also suppresses security updates to versions younger than 5 day
 
 Security PRs are then created immediately and remain gated by review.
 
-#### GitHub vulnerability alerts
+### GitHub vulnerability alerts
 
 `vulnerabilityAlerts` is separate from `osvVulnerabilityAlerts`:
 
@@ -241,7 +361,7 @@ Use a lower cap for repositories with many alerts. `minimumReleaseAge: null` is 
 
 If an alert has no usable fix (for example, an upstream package pins the vulnerable dependency exactly), add the dependency to `ignoreDeps` or disable it with a `packageRules` entry that sets `enabled: false`. Renovate logs `Dependency: <name>, is ignored` and creates no PR for it.
 
-### Keep a package in its own group
+## Keep a package in its own group
 
 If a package requires Dependency Dashboard approval (for example a GHCR image without release timestamps), give it its own `groupName`. Otherwise its approval blocks the whole non-major group:
 
@@ -298,7 +418,18 @@ Validate the repository config locally:
 npx --yes --package renovate -- renovate-config-validator
 ```
 
-Run a local dry-run with `act`:
+Run a local dry-run only for the standalone workflow. For the GitHub App template, `act` mints the token from the App credentials:
+
+```bash
+act workflow_dispatch -W .github/workflows/renovate.yml \
+  --env RENOVATE_DRY_RUN=full \
+  --env RENOVATE_REPOSITORIES=owner/repo \
+  --env LOG_LEVEL=info \
+  -s APP_PRIVATE_KEY="$(cat app.pem)" \
+  --var APP_CLIENT_ID=<client-id>
+```
+
+For the PAT template:
 
 ```bash
 act workflow_dispatch -W .github/workflows/renovate.yml \
@@ -308,27 +439,17 @@ act workflow_dispatch -W .github/workflows/renovate.yml \
   -s RENOVATE_TOKEN=<token>
 ```
 
-Replace `owner/repo` with your repository path and `<token>` with a GitHub classic PAT with `repo` and `workflow` scopes.
+Config-only repositories do not have a workflow to run locally.
 
 ## README update
 
-After creating the workflow file, add the Renovate badge near the other badges:
+For config-only and standalone setups, add the Renovate badge near the other badges:
 
 ```markdown
 [![Renovate](https://img.shields.io/badge/renovate-enabled-brightgreen?logo=renovatebot)](https://docs.renovatebot.com)
 ```
 
-Then add a short "Dependency updates" section so contributors can run Renovate locally:
-
-```bash
-act workflow_dispatch -W .github/workflows/renovate.yml \
-  --env RENOVATE_DRY_RUN=full \
-  --env RENOVATE_REPOSITORIES=owner/repo \
-  --env LOG_LEVEL=info \
-  -s RENOVATE_TOKEN=<token>
-```
-
-Replace `owner/repo` with your repository path and `<token>` with a PAT that has repository write access, including the `workflow` scope.
+Only for standalone, add a short "Dependency updates" section with the local `act` command for the chosen authentication mode (GitHub App or PAT).
 
 ## Troubleshooting
 
@@ -338,6 +459,10 @@ Replace `owner/repo` with your repository path and `<token>` with a PAT that has
 - **Security update is not proposed:** strict filtering is holding it for 5 days. Add `minimumReleaseAge: null` to the security package rule.
 - **One package blocks a whole group:** give that package its own `groupName`, after the global grouping rule.
 - **No PR for a GHCR digest/version update:** GHCR has no release timestamp. Use `minimumReleaseAge: null` for that package; `minimumReleaseAgeBehaviour: "timestamp-optional"` only silences the block and still logs a warning.
-- **Renovate cannot update workflow files:** the PAT is missing `Workflows: Read and write`.
+- **Renovate cannot update workflow files:** the token or App is missing `Workflows: Read and write`.
 - **Renovate fails to add labels:** create the labels in the repository first.
 - **Docker build fails after a uv image bump:** `required-version` is still exact. Use a range or update both files together.
+- **Auto-merge does not happen:** check `automergeStrategy` (`merge-commit`), the per-rule `platformAutomerge`, and whether the release age or CI checks are still pending.
+- **Python devDependencies are not auto-merged:** match both `devDependencies` and `dependency-groups`.
+- **Base branch is not processed:** `baseBranchPatterns` must be in the default branch config; regexes must start and end with `/`; use `matchBaseBranches` to scope auto-merge.
+- **`automergeStrategy: "merge"` is rejected:** use `merge-commit`.

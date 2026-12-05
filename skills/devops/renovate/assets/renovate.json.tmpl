@@ -21,7 +21,6 @@
     "prConcurrentLimit": 5
   },
   "timezone": "<timezone>",
-  "gitAuthor": "<git-author>",
   "labels": [
     "dependencies"
   ],
@@ -52,10 +51,18 @@
     },
     {
       "matchUpdateTypes": [
-        "digest",
-        "pinDigest"
+        "digest"
       ],
       "minimumReleaseAge": "5 days"
+    },
+    {
+      "matchUpdateTypes": [
+        "pin",
+        "pinDigest"
+      ],
+      "minimumReleaseAge": null,
+      "prCreation": "immediate",
+      "internalChecksFilter": "none"
     },
     {
       "matchCategories": [

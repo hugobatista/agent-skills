@@ -1,3 +1,4 @@
-# Copy to config.toml and set your personal defaults
+# Copy to config.toml and set your personal defaults.
+# renovate_git_author is only used by the standalone PAT workflow.
 renovate_git_author = "Your Name <your@users.noreply.github.com>"
 renovate_timezone = "Europe/Lisbon"

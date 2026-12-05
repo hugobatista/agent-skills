@@ -31,9 +31,9 @@ When scaffolding a new Python project, or when adding CI to an existing one:
    - `github.com/<owner>` (e.g. `https://github.com/<github_owner from config>`)
    - Custom — user provides their own
 5. Ask the user: *"Do you want to set up Renovate for automated dependency updates?"*
-   If yes, ask the user to invoke the `renovate` skill (it is manual-only),
-   then follow its instructions for GitHub projects.
-   This creates `renovate.json` and optionally `.github/workflows/renovate.yml`.
+   If yes, ask the user to invoke the `renovate` skill (it is manual-only).
+   The skill asks whether to create only `renovate.json` or also a standalone
+   `.github/workflows/renovate.yml`, and which authentication mode to use.
 
 Substitute `<owner>`, `<repo>`, `<package>`, and `<base>` in all workflow files and badges using the values gathered above.
 
@@ -97,7 +97,7 @@ mkdir -p .github/workflows
 
 ### Action pinning policy
 
-All workflow actions (`uses:` lines) are pinned to full commit SHAs with a version comment. The pinned version is the latest stable release available for > 30 days, ensuring a vetting window before automated updates are proposed. Renovate's `minimumReleaseAge: "30 days"` respects this window. To update a pin, find the desired tag's commit SHA via the GitHub API (`/repos/{owner}/{repo}/git/ref/tags/{tag}`) or the action's release page. Consider setting up Renovate (step 4) to automate these updates.
+All workflow actions (`uses:` lines) are pinned to full commit SHAs with a version comment. The pinned version is the latest stable release available for > 30 days, ensuring a vetting window before automated updates are proposed. Renovate's update policy uses `minimumReleaseAge` (5 days globally, 10 days for devDependencies). To update a pin, find the desired tag's commit SHA via the GitHub API (`/repos/{owner}/{repo}/git/ref/tags/{tag}`) or the action's release page. Consider setting up Renovate (step 5) to automate these updates.
 
 ## README update
 
