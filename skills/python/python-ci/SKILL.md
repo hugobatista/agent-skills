@@ -40,7 +40,7 @@ When scaffolding a new Python project, or when adding CI to an existing one:
    - **test only** → `.github/workflows/test.yml`
    - **both** → `.github/workflows/ci.yml` with `lint` and `test` jobs
 
-If `.python-version` is missing, create it with the runtime minor from `requires-python` (e.g. `>=3.12` → `3.12`) before writing the workflows. `uv` and the workflow templates rely on it. If the project has a known maximum supported Python, keep `.python-version` at that maximum and encode the limit in `requires-python` (for example `>=3.12,<3.15`).
+If `.python-version` is missing, create it with the newest supported Python minor. If `requires-python` has an upper bound, use the highest minor below it (for example `>=3.12,<3.15` → `3.14`); otherwise use the lower bound (for example `>=3.12` → `3.12`). `uv` and the workflow templates rely on it.
 
 Substitute `<owner>`, `<repo>`, `<package>`, and `<base>` in all workflow files and badges using the values gathered above.
 
@@ -73,6 +73,7 @@ Every generated workflow must keep these guardrails:
 - **Runtime comes from `.python-version`; the floor comes from `requires-python`.** The templates parse the `>=X.Y` lower bound from `pyproject.toml` into `PYTHON_FLOOR`; they never hardcode it in YAML and do not use a repository variable. The test job runs the floor first and then the `.python-version` runtime only when the two differ.
 - **Maximum supported Python lives in `requires-python`.** Use a range such as `requires-python = ">=3.12,<3.15"` when the project cannot support newer Pythons. The upper bound is enforced by `uv`/pip. Renovate may still propose a newer `.python-version`; that PR is expected to fail until the upper bound is raised.
 - **No `PYTHON_FLOOR` repository variable.** If a workflow needs `actions/setup-python`, use `python-version-file: .python-version` for the runtime. For the floor, run the parsing step first.
+- **`version-file: pyproject.toml` requires `[tool.uv] required-version`.** If the project does not declare it, `setup-uv` fails with “Could not determine uv version from file”. Add `[tool.uv] required-version = ">=0.11.18"` or omit `version-file`.
 
 ### Runner selection
 
