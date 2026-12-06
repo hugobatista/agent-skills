@@ -1,6 +1,6 @@
 ---
 name: github-templates
-description: 'Create GitHub issue and pull request templates for GitHub-hosted projects. Covers bug reports, feature requests, PR templates, and contributing guidelines. Proactively offers during project initialization.'
+description: 'Create GitHub issue and pull request templates for GitHub-hosted projects. Covers bug reports, feature requests, security reports, PR templates, and contributing guidelines. Proactively offers during project initialization.'
 author: hugobatista
 ---
 
@@ -27,6 +27,7 @@ Check which of these already exist:
 
 - `.github/ISSUE_TEMPLATE/bug_report.md`
 - `.github/ISSUE_TEMPLATE/feature_request.md`
+- `.github/ISSUE_TEMPLATE/security_report.md`
 - `.github/ISSUE_TEMPLATE/config.yml`
 - `.github/PULL_REQUEST_TEMPLATE.md`
 - `CONTRIBUTING.md`
@@ -86,6 +87,7 @@ Ask the user which templates to create. Pre-check all missing items by default.
 The following files are missing:
 ☑ .github/ISSUE_TEMPLATE/bug_report.md
 ☑ .github/ISSUE_TEMPLATE/feature_request.md  
+☑ .github/ISSUE_TEMPLATE/security_report.md
 ☑ .github/ISSUE_TEMPLATE/config.yml
 ☑ .github/PULL_REQUEST_TEMPLATE.md
 ☑ CONTRIBUTING.md
@@ -94,6 +96,11 @@ Create all of these?
 ```
 
 If the user declines all, exit.
+
+Use `security_report.md` for vulnerabilities and hardening issues. Its title
+prefix is `[SECURITY]: ` and its label is `security`; do not file those as
+`[BUG]` or `[FEATURE]`. Security reports must cite related RFCs, OWASP
+guidance, CWE IDs, NIST publications or advisories when applicable.
 
 ### Step 5: Ask for customization values
 
@@ -120,7 +127,7 @@ Create directories as needed:
 mkdir -p .github/ISSUE_TEMPLATE
 ```
 
-Write each template file. For `CONTRIBUTING.md`, use the `assets/CONTRIBUTING.md.tmpl` template.
+Write each template file. For `CONTRIBUTING.md`, use the `assets/CONTRIBUTING.md.tmpl` template. The security template uses `{{project_name}}` and the optional `{{docs_url}}` block, like the bug template.
 
 ### Step 7: Confirm
 
@@ -130,6 +137,7 @@ After writing, list the created files for the user.
 Created:
   .github/ISSUE_TEMPLATE/bug_report.md
   .github/ISSUE_TEMPLATE/feature_request.md
+  .github/ISSUE_TEMPLATE/security_report.md
   .github/ISSUE_TEMPLATE/config.yml
   .github/PULL_REQUEST_TEMPLATE.md
   CONTRIBUTING.md
