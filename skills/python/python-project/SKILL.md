@@ -71,8 +71,11 @@ build/
 .env
 ```
 
-Write `.python-version` with the runtime minor (e.g. `3.12`). `uv` reads it
-automatically; do not hardcode Python versions in workflows or tool configs.
+Write `.python-version` with the newest Python minor the project supports
+(e.g. `3.12`). `uv` reads it automatically; do not hardcode Python versions in
+workflows or tool configs. Keep the support floor and any maximum in
+`requires-python` (for example `>=3.12,<3.15`); CI parses the lower bound and
+uses `.python-version` as the runtime.
 
 ## Documentation example
 ```python

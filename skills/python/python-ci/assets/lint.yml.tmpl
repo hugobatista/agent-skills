@@ -7,6 +7,7 @@ on:
       - '**.py'
       - 'pyproject.toml'
       - 'uv.lock'
+      - '.python-version'
       - '.github/workflows/**'
   pull_request:
     branches: [master, main]
@@ -24,31 +25,45 @@ concurrency:
 jobs:
   lint:
     name: lint
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-latest
     timeout-minutes: 10
 
     steps:
-      - name: Echo current date and time
-        id: datetime
-        run: |
-          echo "datetime: $(date '+%Y-%m-%d %H:%M:%S')"
-
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
 
+      - name: Resolve Python floor
+        run: |
+          floor=$(python - <<'PY'
+          import re
+          import tomllib
+
+          with open("pyproject.toml", "rb") as f:
+              spec = tomllib.load(f)["project"]["requires-python"]
+          match = re.search(r">=\s*(\d+\.\d+)", spec)
+          if not match:
+              raise SystemExit("requires-python must contain >=X.Y")
+          print(match.group(1))
+          PY
+          )
+          echo "PYTHON_FLOOR=$floor" >> "$GITHUB_ENV"
+
       - name: Install uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version-file: pyproject.toml
+          enable-cache: true
 
       - name: Sync dependencies
-        run: uv sync --frozen --no-dev --group lint --no-install-project
+        run: uv sync --frozen --no-dev --group lint --no-install-project --python "$PYTHON_FLOOR"
 
       - name: Lint check
-        run: uv run --no-sync ruff check .
+        run: uv run --no-sync --python "$PYTHON_FLOOR" ruff check .
 
       - name: Format check
-        run: uv run --no-sync ruff format --check .
+        run: uv run --no-sync --python "$PYTHON_FLOOR" ruff format --check .
 
       - name: Type check
-        run: uv run --no-sync mypy
+        run: uv run --no-sync --python "$PYTHON_FLOOR" mypy

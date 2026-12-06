@@ -83,36 +83,49 @@ The old `fileMatch` key is deprecated; use `managerFilePatterns`.
 
 #### Python runtime
 
-If the repository pins Python in `.python-version` (and optionally a Dockerfile), add both rules:
+Renovate manages the **runtime only**: `.python-version` and the Dockerfile Python tag. It does **not** manage `requires-python`.
 
 ```json
 {
-  "description": "Python runtime: atomic runtime + requires-python update; no age gate because the datasources have different timestamps; never automerged",
+  "description": "Python runtime: latest supported stable; manual merge after the age gate",
   "matchDatasources": ["docker"],
   "matchPackageNames": ["python"],
   "matchUpdateTypes": ["major", "minor"],
   "groupName": "Python runtime",
-  "minimumReleaseAge": null,
-  "automerge": false,
-  "labels": ["dependencies", "python-runtime"]
-},
-{
-  "description": "Bump requires-python with the runtime; same atomic group and no age gate; never automerged",
-  "matchDatasources": ["python-version"],
-  "matchDepTypes": ["requires-python"],
-  "rangeStrategy": "bump",
-  "groupName": "Python runtime",
-  "minimumReleaseAge": null,
   "automerge": false,
   "labels": ["dependencies", "python-runtime"]
 }
 ```
 
-`pyenv` extracts `.python-version` as a `docker` dependency named `python`, so the first rule covers it as well as Dockerfile tags. `pep621` extracts `requires-python` with `pep440` versioning. The default `rangeStrategy: auto` leaves the `>=` lower bound unchanged; `rangeStrategy: "bump"` updates it. Do not combine `matchUpdateTypes` with `rangeStrategy` in the same package rule — Renovate rejects it. Because `matchUpdateTypes` cannot be set on that rule, it also applies to patch releases, so the floor may move to the latest patch.
+`pyenv` extracts `.python-version` as a `docker` dependency named `python`, so this rule covers both the file and Dockerfile tags. Keep the global `minimumReleaseAge` (5 days); do not set it to `null` for this group.
 
-`minimumReleaseAge: null` is required on both rules. Docker tags and Python releases have independent timestamps; with the age gate active, Renovate can consider the runtime update pending while the `requires-python` update is old enough. `generateBranchConfig()` then removes the pending runtime update from the group, leaving a floor-only PR whose `requires-python` cannot be satisfied by `.python-version`; `uv lock` fails. Disabling the age gate keeps the branch atomic. The group is never automerged, so a human still reviews it after the release has aged. Create the `python-runtime` label before the first run.
+`requires-python` is a manual support range. Use the native upper bound when the project has a maximum supported Python:
 
-Do not set `[tool.ruff] target-version` (Ruff infers from `requires-python`) or `[tool.mypy] python_version` (mypy uses the interpreter selected by `.python-version`).
+```toml
+requires-python = ">=3.12,<3.15"
+```
+
+The upper bound is enforced by `uv`/pip. Renovate may still propose `.python-version` 3.15; the PR is expected to fail until the bound is raised. Accept that failed PR rather than adding per-repository `allowedVersions` rules. If the noise is a problem, put the caps in shared presets (`python-max-3.13`, `python-max-3.14`) and extend the right preset from each repository.
+
+For Python Docker digest updates (patch-level within the minor tag), keep the 5-day gate and automerge after checks:
+
+```json
+{
+  "description": "Python Docker digest: automerge after the 5-day age gate",
+  "matchDatasources": ["docker"],
+  "matchPackageNames": ["python"],
+  "matchUpdateTypes": ["digest"],
+  "groupName": "Python runtime patches",
+  "minimumReleaseAge": "5 days",
+  "automerge": true,
+  "rebaseWhen": "behind-base-branch",
+  "labels": ["dependencies", "python-runtime"]
+}
+```
+
+Place the digest rule **after** the security package rule so the 5-day gate wins for Python digest updates. Never use a release age below 5 days; urgent updates are manual PRs.
+
+Do not set `[tool.ruff] target-version` (Ruff infers the lower bound from `requires-python`) or `[tool.mypy] python_version` (mypy uses the interpreter selected by `.python-version`).
 
 ### Custom managers
 

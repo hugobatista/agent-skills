@@ -31,7 +31,9 @@ Read `assets/pyproject.toml.tmpl`. Replace `AUTHOR_PLACEHOLDER` with the confirm
   explicit = true
   ```
 
-- Do not set `[tool.mypy] python_version` or `[tool.ruff] target-version`: mypy uses the interpreter selected by `.python-version`, and Ruff infers its target from `requires-python`. Renovate bumps `.python-version`, the Dockerfile and `requires-python` together.
+- Do not set `[tool.mypy] python_version` or `[tool.ruff] target-version`: mypy uses the interpreter selected by `.python-version`, and Ruff infers its target from the `requires-python` lower bound.
+- `requires-python` is a manual support range, not a Renovate-managed value. Use `>=3.12` for an open-ended floor, or `>=3.12,<3.15` when the project has a known maximum supported Python. The upper bound is enforced by `uv`/pip.
+- Renovate updates `.python-version` and the Dockerfile runtime, not `requires-python`. A runtime PR above the upper bound is expected to fail until the bound is raised.
 
 ### Required sections — verify each exists after substitution
 
