@@ -6,6 +6,9 @@ on:
     paths:
       - '**.ts'
       - '**.tsx'
+      - 'package.json'
+      - 'bun.lock'
+      - '.github/workflows/**'
   pull_request:
     branches: [master, main]
   workflow_dispatch:
@@ -22,7 +25,7 @@ concurrency:
 jobs:
   lint:
     name: lint
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-latest
     timeout-minutes: 10
 
     steps:

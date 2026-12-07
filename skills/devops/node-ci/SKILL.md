@@ -34,23 +34,30 @@ When scaffolding a new Node.js/Bun project, or when adding CI to an existing one
    If yes, ask the user to invoke the `renovate` skill (it is manual-only).
    The skill asks whether to create only `renovate.json` or also a standalone
    `.github/workflows/renovate.yml`, and which authentication mode to use.
+6. Ask the user which CI mode they want:
+   - **lint only** → `.github/workflows/lint.yml`
+   - **test only** → `.github/workflows/test.yml`
+   - **both** → `.github/workflows/ci.yml` with `lint` and `test` jobs
 
 Substitute `<owner>`, `<repo>`, and `<base>` in all workflow files and badges using the values gathered above.
 
 ### Workflow files
 
-- `.github/workflows/lint.yml` — always (typecheck via `tsc --noEmit`)
-- `.github/workflows/test.yml` — always (`bun test`)
+- `.github/workflows/lint.yml` — only in **lint only** mode (typecheck via `tsc --noEmit`)
+- `.github/workflows/test.yml` — only in **test only** mode (`bun test`)
+- `.github/workflows/ci.yml` — only in **both** mode; contains `lint` and `test`
 - `.github/workflows/create_draft_release.yml` — only if the user opts in (ask first)
 - `.github/workflows/npm.yml` — only if the user opts in (ask first)
 - `renovate.json` — only if the user opted in to Renovate
+
+Do not create both `ci.yml` and the standalone `lint.yml`/`test.yml` for the same mode.
 
 ### Workflow guardrails
 
 Every generated workflow must keep these guardrails:
 
 - **Every job has `timeout-minutes`.** This stops a hung job from running for the 360-minute default and consuming a private repository's included compute. Use lint 10, test 15, npm 15, release 15.
-- **`lint.yml` and `test.yml` have workflow-level `concurrency`** with `cancel-in-progress: true`, so a new push cancels the superseded run:
+- **Every generated CI workflow has workflow-level `concurrency`** with `cancel-in-progress: true`, so a new push cancels the superseded run:
 
   ```yaml
   concurrency:
@@ -62,12 +69,24 @@ Every generated workflow must keep these guardrails:
 
 ### Runner selection
 
-Prefer `ubuntu-slim` for lightweight jobs. It costs one third of the standard Linux runner and runs in an unprivileged container.
+Use `ubuntu-latest` by default. It has 4 vCPU on public repositories and 2 vCPU on private repositories, no 15-minute cap, and supports Docker.
 
-- `lint.yml`, `test.yml`, `create_draft_release.yml`, `npm.yml` — `ubuntu-slim`
-- None of these templates need Docker.
+- `lint.yml`, `test.yml`, `ci.yml` — `ubuntu-latest`
+- `create_draft_release.yml`, `npm.yml` — `ubuntu-latest`
 
-`ubuntu-slim` has 1 vCPU and a hard 15-minute job limit. Switch a job to `ubuntu-latest` when it needs Docker, privileged networking, more CPU, or more than 15 minutes. Public repositories do not save money with `ubuntu-slim`; use `ubuntu-latest` if speed matters more than footprint.
+`ubuntu-slim` is optional only for **private repositories** with short jobs and no Docker. It has 1 vCPU, 5 GB RAM, and a hard 15-minute job limit. On public repositories it is also free, so it saves no money and is slower; keep `ubuntu-latest`.
+
+### Branch protection
+
+Required checks are exact job names:
+
+- **both** mode: `lint`, `test`
+- **lint only**: `lint`
+- **test only**: `test`
+
+When renaming an existing required check, do not merge the rename while the old name is still required. Either keep a temporary alias job with the old display name that `needs` the new jobs, or use an admin window: remove the old required check, merge the new workflow, then add the new checks. Document which approach was used.
+
+Private repositories on GitHub Free cannot enable branch protection or rulesets. CI still runs, but merges are not blocked. Do not promise required checks there unless the repository is public or the account has GitHub Pro.
 
 ### Badges
 
@@ -76,8 +95,9 @@ After creating workflow files, add corresponding badges to the top of `README.md
 | Badge | Condition | Markdown |
 |-------|-----------|----------|
 | GitHub Tag | always | `[![GitHub Tag](https://img.shields.io/github/v/tag/<owner>/<repo>?logo=github&label=latest)](<base>/<repo>/releases)` |
-| Lint | always | `[![Lint](https://img.shields.io/github/actions/workflow/status/<owner>/<repo>/lint.yml?label=Lint)](<base>/<repo>/actions/workflows/lint.yml)` |
-| Test | always | `[![Test](https://img.shields.io/github/actions/workflow/status/<owner>/<repo>/test.yml?label=Test)](<base>/<repo>/actions/workflows/test.yml)` |
+| CI | both mode | `[![CI](https://img.shields.io/github/actions/workflow/status/<owner>/<repo>/ci.yml?label=CI)](<base>/<repo>/actions/workflows/ci.yml)` |
+| Lint | lint-only mode | `[![Lint](https://img.shields.io/github/actions/workflow/status/<owner>/<repo>/lint.yml?label=Lint)](<base>/<repo>/actions/workflows/lint.yml)` |
+| Test | test-only mode | `[![Test](https://img.shields.io/github/actions/workflow/status/<owner>/<repo>/test.yml?label=Test)](<base>/<repo>/actions/workflows/test.yml)` |
 | npm | if opted in | `[![npm](https://img.shields.io/npm/v/<repo>.svg)](https://www.npmjs.com/package/<repo>)` |
 | Renovate | if opted in | `[![Renovate](https://img.shields.io/badge/renovate-enabled-brightgreen?logo=renovatebot)](https://docs.renovatebot.com)` |
 
@@ -85,8 +105,9 @@ After creating workflow files, add corresponding badges to the top of `README.md
 
 Each template file lives in `assets/`. Read the `.yml.tmpl` with the Read tool, substitute placeholders, then write the result to `.github/workflows/<name>.yml`:
 
-- **`assets/lint.yml.tmpl`** → `lint.yml` (no substitutions)
-- **`assets/test.yml.tmpl`** → `test.yml` (no substitutions)
+- **`assets/lint.yml.tmpl`** → `lint.yml` (lint-only mode; no substitutions)
+- **`assets/test.yml.tmpl`** → `test.yml` (test-only mode; no substitutions)
+- **`assets/ci.yml.tmpl`** → `ci.yml` (both mode; no substitutions)
 - **`assets/create_draft_release.yml.tmpl`** → `create_draft_release.yml` (only if user opted in)
 - **`assets/npm.yml.tmpl`** → `npm.yml` (only if user opted in)
 
