@@ -173,6 +173,18 @@
       "enabled": false
     },
     {
+      "description": "Keep Python template minimums current",
+      "matchManagers": [
+        "pep621"
+      ],
+      "matchFileNames": [
+        "skills/**/assets/pyproject.toml.tmpl"
+      ],
+      "rangeStrategy": "bump",
+      "groupName": "Python template dependencies",
+      "automerge": false
+    },
+    {
       "matchManagers": [
         "github-actions"
       ],
