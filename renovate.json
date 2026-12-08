@@ -158,7 +158,7 @@
         "github-actions",
         "templates"
       ],
-      "automerge": false
+      "automerge": true
     }
   ],
   "ignorePaths": [
