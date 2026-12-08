@@ -2,6 +2,16 @@
   "extends": [
     "config:recommended"
   ],
+  "github-actions": {
+    "managerFilePatterns": [
+      "/\\.ya?ml.*\\.tmpl$/"
+    ]
+  },
+  "dockerfile": {
+    "managerFilePatterns": [
+      "/(^|/)Dockerfile\\.tmpl$/"
+    ]
+  },
   "minimumReleaseAge": "5 days",
   "prCreation": "not-pending",
   "internalChecksFilter": "strict",
@@ -134,10 +144,26 @@
       "groupName": "security updates",
       "dependencyDashboardApproval": false,
       "minimumReleaseAge": null
+    },
+    {
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchFileNames": [
+        "skills/**/assets/**/*.tmpl"
+      ],
+      "groupName": "GitHub Actions templates",
+      "labels": [
+        "dependencies",
+        "github-actions",
+        "templates"
+      ],
+      "automerge": false
     }
   ],
   "ignorePaths": [
-    "skills/**/assets/**"
+    "skills/**/assets/**/package.json",
+    "skills/devops/github-templates/assets/*.yml.tmpl"
   ],
   "platformAutomerge": false,
   "automergeStrategy": "squash",

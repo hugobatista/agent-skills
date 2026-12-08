@@ -48,10 +48,12 @@ jobs:
 
       - name: Set repository
         run: |
-          echo "RENOVATE_AUTODISCOVER=false" >> "$GITHUB_ENV"
-          echo "RENOVATE_REPOSITORIES=${{ github.repository }}" >> "$GITHUB_ENV"
-          echo "RENOVATE_REQUIRE_CONFIG=required" >> "$GITHUB_ENV"
-          echo "RENOVATE_ONBOARDING=false" >> "$GITHUB_ENV"
+          {
+            echo "RENOVATE_AUTODISCOVER=false"
+            echo "RENOVATE_REPOSITORIES=${{ github.repository }}"
+            echo "RENOVATE_REQUIRE_CONFIG=required"
+            echo "RENOVATE_ONBOARDING=false"
+          } >> "$GITHUB_ENV"
 
       - name: Set LOG_LEVEL
         run: |

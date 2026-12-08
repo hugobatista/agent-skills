@@ -31,7 +31,7 @@ jobs:
     - name: Install Bun
       run: |
         curl -fsSL https://bun.sh/install | bash
-        echo "$HOME/.bun/bin" >> $GITHUB_PATH
+        echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
 
     - name: Install dependencies
       run: bun install
@@ -39,8 +39,9 @@ jobs:
     - name: Get version
       id: get_version
       run: |
-        export version=$(node -p "require('./package.json').version")
-        echo "version=$version" >> $GITHUB_OUTPUT
+        version="$(node -p "require('./package.json').version")"
+        export version
+        echo "version=$version" >> "$GITHUB_OUTPUT"
 
     #validates that the version is a valid semver
     - name: Validate version

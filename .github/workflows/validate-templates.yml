@@ -1,0 +1,40 @@
+name: validate-templates
+
+on:
+  pull_request:
+    paths:
+      - 'skills/**/assets/**'
+      - 'scripts/validate-workflow-templates.sh'
+      - '.github/workflows/validate-templates.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'skills/**/assets/**'
+      - 'scripts/validate-workflow-templates.sh'
+      - '.github/workflows/validate-templates.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-templates:
+    name: validate-templates
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install actionlint
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Validate workflow templates
+        run: ./scripts/validate-workflow-templates.sh
