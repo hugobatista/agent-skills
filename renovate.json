@@ -171,7 +171,8 @@
         "github-actions",
         "templates"
       ],
-      "automerge": true
+      "automerge": true,
+      "rebaseWhen": "behind-base-branch"
     }
   ],
   "ignorePaths": [
