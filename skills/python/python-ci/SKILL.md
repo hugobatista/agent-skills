@@ -70,9 +70,9 @@ Every generated workflow must keep these guardrails:
 
 - Do not remove these lines from the templates. Public repositories are free today, but they may become private; the guardrails must already be in place.
 
-- **Runtime comes from `.python-version`; the floor comes from `requires-python`.** The templates parse the `>=X.Y` lower bound from `pyproject.toml` into `PYTHON_FLOOR`; they never hardcode it in YAML and do not use a repository variable. The test job runs the floor first and then the `.python-version` runtime only when the two differ.
+- **Runtime comes from `.python-version`; the floor comes from `requires-python`.** The templates call the shared `hugobatista/github-actions/resolve-python` action, which reads the `>=X.Y` lower bound and the runtime, exports `PYTHON_FLOOR`/`PYTHON_RUNTIME`, and never hardcodes versions in YAML. The test job runs the floor first and then the runtime only when the two differ. If you prefer not to use the action, replace the step with an inline parser.
 - **Maximum supported Python lives in `requires-python`.** Use a range such as `requires-python = ">=3.12,<3.15"` when the project cannot support newer Pythons. The upper bound is enforced by `uv`/pip. Renovate may still propose a newer `.python-version`; that PR is expected to fail until the upper bound is raised.
-- **No `PYTHON_FLOOR` repository variable.** If a workflow needs `actions/setup-python`, use `python-version-file: .python-version` for the runtime. For the floor, run the parsing step first.
+- **No `PYTHON_FLOOR` repository variable.** The action reads the values from `pyproject.toml`/`.python-version` and sets `PYTHON_FLOOR`/`PYTHON_RUNTIME`. If a workflow needs `actions/setup-python`, use `python-version-file: .python-version` for the runtime.
 - **`version-file: pyproject.toml` requires `[tool.uv] required-version`.** If the project does not declare it, `setup-uv` fails with “Could not determine uv version from file”. Add `[tool.uv] required-version = ">=0.11.18"` or omit `version-file`.
 
 ### Runner selection
@@ -120,7 +120,7 @@ Each template file lives in `assets/`. Read the `.yml.tmpl` with the Read tool, 
 - **`assets/pypi.yml.tmpl`** → `pypi.yml` (only if user opted in)
 - **`assets/create_draft_release.yml.tmpl`** → `create_draft_release.yml` (only if user opted in)
 
-For monorepos, set `defaults.run.working-directory`, adjust the `pyproject.toml`/`.python-version` paths in the parsing step, and add the subdirectory paths to the workflow filters. Do not add a separate `test-latest` job: the `test` job already covers the runtime conditionally.
+For monorepos, set `defaults.run.working-directory`, set the action's `pyproject-path`/`python-version-file` inputs to the subdirectory paths, and add the subdirectory paths to the workflow filters. Do not add a separate `test-latest` job: the `test` job already covers the runtime conditionally.
 
 Create the directory before writing:
 ```
@@ -129,7 +129,7 @@ mkdir -p .github/workflows
 
 ### Action pinning policy
 
-All workflow actions (`uses:` lines) are pinned to full commit SHAs with a version comment. The pinned version is the latest stable release available for > 30 days, ensuring a vetting window before automated updates are proposed. Renovate's update policy uses `minimumReleaseAge` (5 days globally, 10 days for devDependencies). To update a pin, find the desired tag's commit SHA via the GitHub API (`/repos/{owner}/{repo}/git/ref/tags/{tag}`) or the action's release page. Consider setting up Renovate (step 5) to automate these updates.
+All workflow actions (`uses:` lines) are pinned to full commit SHAs with a version comment. The pinned version is the latest stable release available for > 5 days, matching Renovate's global `minimumReleaseAge`. The shared `resolve-python` action is pinned the same way; update its SHA when a new release is available. To update a pin, find the desired tag's commit SHA via the GitHub API (`/repos/{owner}/{repo}/git/ref/tags/{tag}`) or the action's release page. Consider setting up Renovate (step 5) to automate these updates.
 
 ## README update
 
