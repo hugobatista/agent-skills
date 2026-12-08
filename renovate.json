@@ -25,6 +25,11 @@
       "/(^|/)Dockerfile\\.tmpl$/"
     ]
   },
+  "pep621": {
+    "managerFilePatterns": [
+      "/(^|/)pyproject\\.toml\\.tmpl$/"
+    ]
+  },
   "minimumReleaseAge": "5 days",
   "prCreation": "not-pending",
   "internalChecksFilter": "strict",
@@ -157,6 +162,15 @@
       "groupName": "security updates",
       "dependencyDashboardApproval": false,
       "minimumReleaseAge": null
+    },
+    {
+      "matchManagers": [
+        "pep621"
+      ],
+      "matchDepTypes": [
+        "requires-python"
+      ],
+      "enabled": false
     },
     {
       "matchManagers": [

@@ -75,7 +75,7 @@ omit = ["*/__init__.py"]
 [tool.coverage.report]
 show_missing = true
 skip_covered = false
-fail_under = <coverage_target>  # ask the user; see SKILL.md
+fail_under = 100  # default; lower only if the user chooses a lower target
 exclude_lines = [
     "pragma: no cover",
     "raise AssertionError",

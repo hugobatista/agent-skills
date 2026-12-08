@@ -22,7 +22,7 @@ Read `assets/pyproject.toml.tmpl`. Replace `AUTHOR_PLACEHOLDER` with the confirm
 
 - Set `required-version` in `[tool.uv]` as a **lower bound** (`>=X.Y.Z`, e.g. `>=0.11.18`), never an exact pin. Dependabot's uv updater ships a fixed uv release; an exact requirement makes every uv update job fail with `tool_version_not_supported`. Use the latest stable uv available for > 30 days as the lower bound (check https://github.com/astral-sh/uv/releases), minimum 0.11.18.
 - Keep `exclude-newer` short (`"5 days"`). A long window makes Dependabot's uv resolver reject versions that are already present in `uv.lock`.
-- Ask the user for the coverage target and replace `<coverage_target>` in `[tool.coverage.report] fail_under`. Never enable a gate the suite cannot meet: CI would be red from day one.
+- The template defaults `[tool.coverage.report] fail_under` to 100. Ask the user for the coverage target and lower it only if needed. Never enable a gate the suite cannot meet: CI would be red from day one.
 - Add `[[tool.uv.index]]` with `explicit = true` to declare the package index explicitly. This documents the trust boundary and prevents accidental cross-resolution if multiple indexes are configured.
   ```toml
   [[tool.uv.index]]
