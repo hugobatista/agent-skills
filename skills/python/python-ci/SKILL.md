@@ -129,7 +129,7 @@ mkdir -p .github/workflows
 
 ### Action pinning policy
 
-All workflow actions (`uses:` lines) are pinned to full commit SHAs with a version comment. The pinned version is the latest stable release available for > 5 days, matching Renovate's global `minimumReleaseAge`. The shared `resolve-python` action is pinned the same way; update its SHA when a new release is available. To update a pin, find the desired tag's commit SHA via the GitHub API (`/repos/{owner}/{repo}/git/ref/tags/{tag}`) or the action's release page. Consider setting up Renovate (step 5) to automate these updates.
+All workflow actions (`uses:` lines) are pinned to full commit SHAs with a version comment. The pinned version is the latest stable release available for > 5 days, matching Renovate's global `minimumReleaseAge`. The shared `resolve-python` action is pinned the same way; Renovate opens a PR when a new release is available. See `renovate.json` for the update policy. To update a pin manually, find the desired tag's commit SHA via the GitHub API (`/repos/{owner}/{repo}/git/ref/tags/{tag}`) or the action's release page. Consider setting up Renovate (step 5) to automate these updates.
 
 ## README update
 

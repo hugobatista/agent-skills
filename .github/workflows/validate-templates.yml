@@ -35,6 +35,7 @@ jobs:
 
       - name: Install actionlint
         run: |
+          # renovate: datasource=github-tags depName=rhysd/actionlint
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 

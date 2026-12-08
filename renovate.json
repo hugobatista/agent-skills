@@ -2,6 +2,19 @@
   "extends": [
     "config:recommended"
   ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Update the actionlint version used by template validation",
+      "managerFilePatterns": [
+        "/(^|/)\\.github/workflows/validate-templates\\.yml$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\s+go install [^@]+@(?<currentValue>v\\d+\\.\\d+\\.\\d+)"
+      ],
+      "versioningTemplate": "github-actions"
+    }
+  ],
   "github-actions": {
     "managerFilePatterns": [
       "/\\.ya?ml.*\\.tmpl$/"
