@@ -5,14 +5,13 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Update the actionlint version used by template validation",
+      "description": "actionlint version passed to hugobatista/github-actions/actionlint",
       "managerFilePatterns": [
         "/(^|/)\\.github/workflows/validate-templates\\.yml$/"
       ],
       "matchStrings": [
-        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\s+go install [^@]+@(?<currentValue>v\\d+\\.\\d+\\.\\d+)"
-      ],
-      "versioningTemplate": "github-actions"
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)[^\\n]*\\n\\s+actionlint-version:\\s*[\"']?(?<currentValue>\\d+\\.\\d+\\.\\d+)"
+      ]
     }
   ],
   "github-actions": {
