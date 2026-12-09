@@ -34,16 +34,16 @@ packages = ["src/projectname"]
 
 [dependency-groups]
 lint = [
-    "mypy>=1.11.0",
-    "ruff>=0.6.0",
+    "mypy>=1.20.2",
+    "ruff>=0.17.6",
 ]
 test = [
     "pytest>=8.4.2",
-    "pytest-cov>=6.0.0",
-    "pytest-xdist>=3.6.0",
+    "pytest-cov>=6.3.0",
+    "pytest-xdist>=3.8.0",
 ]
 dev = [
-    "hatch>=1.16.5",
+    "hatch>=1.18.2",
     {include-group = "lint"},
     {include-group = "test"},
 ]
