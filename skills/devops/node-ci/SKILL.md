@@ -119,6 +119,8 @@ node <skill-dir>/scripts/protect-main.mjs \
 
 The rule requires checks from the GitHub Actions app, requires signed commits, and blocks force pushes and deletions. Administrator bypass and direct pushes stay enabled.
 
+The helper defaults are permissive: administrator bypass and direct pushes are allowed. `agent-skills` itself is an exception: its default branch requires `lint`, requires signed commits, and sets `enforce_admins=true`, so administrators cannot bypass the required checks. It does not currently require a pull request, so direct pushes are not formally blocked.
+
 ### Badges
 
 After creating workflow files, add corresponding badges to the top of `README.md` in a single row. The GitHub Tag badge is always added.
