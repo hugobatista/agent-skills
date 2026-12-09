@@ -4,6 +4,7 @@ description: >-
   ALWAYS load alongside the python-project skill for any new or existing Python project.
   Creates GitHub Actions CI workflows for linting (ruff) and testing (pytest + coverage).
   Do not skip — CI is a standard part of Python project setup.
+  Also offers optional default-branch protection with the generated checks.
 author: hugobatista
 ---
 
@@ -39,6 +40,11 @@ When scaffolding a new Python project, or when adding CI to an existing one:
    - **lint only** → `.github/workflows/lint.yml`
    - **test only** → `.github/workflows/test.yml`
    - **both** → `.github/workflows/ci.yml` with `lint` and `test` jobs
+7. Ask the user: *"Should the default branch be protected?"*
+   If yes, run **Branch protection → Applying the rule** after the workflows
+   are pushed. Ask also when adding CI to an existing unprotected repository.
+   If the repository does not exist yet, give the user the command to run after
+   the first push.
 
 If `.python-version` is missing, create it with the newest supported Python minor. If `requires-python` has an upper bound, use the highest minor below it (for example `>=3.12,<3.15` → `3.14`); otherwise use the lower bound (for example `>=3.12` → `3.12`). `uv` and the workflow templates rely on it.
 
@@ -96,6 +102,31 @@ Required checks are exact job names:
 When renaming an existing required check (for example `validate` or a long display name), do not merge the rename while the old name is still required. Either keep a temporary alias job with the old display name that `needs` the new jobs, or use an admin window: remove the old required check, merge the new workflow, then add the new checks. Document which approach was used.
 
 Private repositories on GitHub Free cannot enable branch protection or rulesets. CI still runs, but merges are not blocked. Do not promise required checks there unless the repository is public or the account has GitHub Pro.
+
+#### Applying the rule
+
+Ask before changing repository settings:
+
+> Should the default branch be protected? This requires the CI checks to pass
+> before merging, requires signed commits, and blocks force pushes and deletions.
+> Direct pushes stay allowed.
+
+Run the helper after the workflows are on the default branch:
+
+```bash
+node <skill-dir>/scripts/protect-main.mjs \
+  --repo <owner>/<repo> \
+  --checks lint,test
+```
+
+- `<skill-dir>` is the installed skill directory, for example `~/.agents/skills/python-ci`.
+- `--branch` defaults to the repository default branch.
+- Use `--checks lint,test` for **both** mode, `--checks lint` for **lint only**, and `--checks test` for **test only**.
+- `--dry-run` prints the rule without changing the repository.
+- The helper refuses private repositories on GitHub Free, applies the rule, reads it back, and prints the result. It is safe to run again.
+- If the repository does not exist yet, print the command and tell the user to run it after the first push.
+
+The rule requires checks from the GitHub Actions app, requires signed commits, and blocks force pushes and deletions. Administrator bypass and direct pushes stay enabled.
 
 ### Badges
 

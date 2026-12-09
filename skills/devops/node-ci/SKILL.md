@@ -3,7 +3,8 @@ name: node-ci
 description: >-
   Creates GitHub Actions CI workflows for Node.js/Bun projects:
   typecheck (tsc), tests (bun test), draft releases, and npm publish
-  with OIDC trusted publishing.
+  with OIDC trusted publishing. Also offers optional default-branch
+  protection with the generated checks.
 author: hugobatista
 ---
 
@@ -38,6 +39,11 @@ When scaffolding a new Node.js/Bun project, or when adding CI to an existing one
    - **lint only** → `.github/workflows/lint.yml`
    - **test only** → `.github/workflows/test.yml`
    - **both** → `.github/workflows/ci.yml` with `lint` and `test` jobs
+7. Ask the user: *"Should the default branch be protected?"*
+   If yes, run **Branch protection → Applying the rule** after the workflows
+   are pushed. Ask also when adding CI to an existing unprotected repository.
+   If the repository does not exist yet, give the user the command to run after
+   the first push.
 
 Substitute `<owner>`, `<repo>`, and `<base>` in all workflow files and badges using the values gathered above.
 
@@ -87,6 +93,31 @@ Required checks are exact job names:
 When renaming an existing required check, do not merge the rename while the old name is still required. Either keep a temporary alias job with the old display name that `needs` the new jobs, or use an admin window: remove the old required check, merge the new workflow, then add the new checks. Document which approach was used.
 
 Private repositories on GitHub Free cannot enable branch protection or rulesets. CI still runs, but merges are not blocked. Do not promise required checks there unless the repository is public or the account has GitHub Pro.
+
+#### Applying the rule
+
+Ask before changing repository settings:
+
+> Should the default branch be protected? This requires the CI checks to pass
+> before merging, requires signed commits, and blocks force pushes and deletions.
+> Direct pushes stay allowed.
+
+Run the helper after the workflows are on the default branch:
+
+```bash
+node <skill-dir>/scripts/protect-main.mjs \
+  --repo <owner>/<repo> \
+  --checks lint,test
+```
+
+- `<skill-dir>` is the installed skill directory, for example `~/.agents/skills/node-ci`.
+- `--branch` defaults to the repository default branch.
+- Use `--checks lint,test` for **both** mode, `--checks lint` for **lint only**, and `--checks test` for **test only**.
+- `--dry-run` prints the rule without changing the repository.
+- The helper refuses private repositories on GitHub Free, applies the rule, reads it back, and prints the result. It is safe to run again.
+- If the repository does not exist yet, print the command and tell the user to run it after the first push.
+
+The rule requires checks from the GitHub Actions app, requires signed commits, and blocks force pushes and deletions. Administrator bypass and direct pushes stay enabled.
 
 ### Badges
 
