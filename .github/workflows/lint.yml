@@ -1,19 +1,15 @@
-name: validate-templates
+name: lint
 
 on:
   pull_request:
-    paths:
-      - 'skills/**/assets/**'
-      - 'scripts/validate-workflow-templates.sh'
-      - 'renovate.json'
-      - '.github/workflows/validate-templates.yml'
+    branches: [main]
   push:
     branches: [main]
     paths:
       - 'skills/**/assets/**'
       - 'scripts/validate-workflow-templates.sh'
       - 'renovate.json'
-      - '.github/workflows/validate-templates.yml'
+      - '.github/workflows/lint.yml'
   workflow_dispatch:
 
 permissions:
@@ -24,8 +20,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  validate-templates:
-    name: validate-templates
+  lint:
+    name: lint
     runs-on: ubuntu-latest
     timeout-minutes: 10
 

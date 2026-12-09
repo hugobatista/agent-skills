@@ -1,18 +1,6 @@
 {
   "extends": [
-    "config:recommended"
-  ],
-  "customManagers": [
-    {
-      "customType": "regex",
-      "description": "actionlint version passed to hugobatista/github-actions/actionlint",
-      "managerFilePatterns": [
-        "/(^|/)\\.github/workflows/validate-templates\\.yml$/"
-      ],
-      "matchStrings": [
-        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)[^\\n]*\\n\\s+actionlint-version:\\s*[\"']?(?<currentValue>\\d+\\.\\d+\\.\\d+)"
-      ]
-    }
+    "github>hugobatista/renovate-orchestrator//presets/base"
   ],
   "github-actions": {
     "managerFilePatterns": [
@@ -29,139 +17,11 @@
       "/(^|/)pyproject\\.toml\\.tmpl$/"
     ]
   },
-  "minimumReleaseAge": "5 days",
-  "prCreation": "not-pending",
-  "internalChecksFilter": "strict",
-  "internalChecksAsSuccess": true,
-  "dependencyDashboard": {
-    "enabled": true
-  },
-  "pinDigests": true,
-  "osvVulnerabilityAlerts": true,
-  "vulnerabilityAlerts": {
-    "enabled": true,
-    "labels": [
-      "dependencies",
-      "security"
-    ],
-    "minimumReleaseAge": null,
-    "prConcurrentLimit": 5
-  },
-  "timezone": "Europe/Lisbon",
-  "labels": [
-    "dependencies"
+  "ignorePaths": [
+    "skills/**/assets/**/package.json",
+    "skills/devops/github-templates/assets/*.yml.tmpl"
   ],
-  "prHourlyLimit": 2,
-  "prConcurrentLimit": 10,
-  "lockFileMaintenance": {
-    "enabled": true,
-    "schedule": [
-      "at any time"
-    ],
-    "prCreation": "immediate",
-    "automerge": true,
-    "rebaseWhen": "behind-base-branch"
-  },
   "packageRules": [
-    {
-      "matchUpdateTypes": [
-        "minor",
-        "patch"
-      ],
-      "groupName": "non-major dependency updates"
-    },
-    {
-      "matchUpdateTypes": [
-        "major"
-      ],
-      "labels": [
-        "dependencies",
-        "major-update"
-      ]
-    },
-    {
-      "matchUpdateTypes": [
-        "digest"
-      ],
-      "minimumReleaseAge": "5 days"
-    },
-    {
-      "matchUpdateTypes": [
-        "pin",
-        "pinDigest"
-      ],
-      "minimumReleaseAge": null,
-      "prCreation": "immediate",
-      "internalChecksFilter": "none"
-    },
-    {
-      "matchDepTypes": [
-        "devDependencies",
-        "dependency-groups"
-      ],
-      "matchUpdateTypes": [
-        "minor",
-        "patch"
-      ],
-      "groupName": "dev dependencies",
-      "minimumReleaseAge": "10 days",
-      "internalChecksFilter": "flexible",
-      "prCreation": "immediate",
-      "automerge": true,
-      "platformAutomerge": false,
-      "rebaseWhen": "behind-base-branch"
-    },
-    {
-      "matchManagers": [
-        "github-actions"
-      ],
-      "matchUpdateTypes": [
-        "minor",
-        "patch",
-        "pin",
-        "pinDigest",
-        "digest"
-      ],
-      "groupName": "GitHub Actions",
-      "automerge": true,
-      "platformAutomerge": false,
-      "rebaseWhen": "behind-base-branch"
-    },
-    {
-      "matchDatasources": [
-        "docker"
-      ],
-      "matchUpdateTypes": [
-        "digest",
-        "pinDigest"
-      ],
-      "groupName": "Docker images",
-      "automerge": true,
-      "platformAutomerge": false,
-      "rebaseWhen": "behind-base-branch"
-    },
-    {
-      "matchUpdateTypes": [
-        "pin",
-        "pinDigest"
-      ],
-      "automerge": true,
-      "platformAutomerge": false,
-      "rebaseWhen": "behind-base-branch"
-    },
-    {
-      "matchCategories": [
-        "security"
-      ],
-      "labels": [
-        "dependencies",
-        "security"
-      ],
-      "prPriority": 10,
-      "groupName": "security updates",
-      "dependencyDashboardApproval": false,
-      "minimumReleaseAge": null
-    },
     {
       "matchManagers": [
         "pep621"
@@ -172,7 +32,7 @@
       "enabled": false
     },
     {
-      "description": "Keep Python template minimums current",
+      "description": "Python template dependencies: automerge after the age gate",
       "matchManagers": [
         "pep621"
       ],
@@ -181,7 +41,7 @@
       ],
       "rangeStrategy": "bump",
       "groupName": "Python template dependencies",
-      "automerge": false
+      "automerge": true
     },
     {
       "matchManagers": [
@@ -199,12 +59,5 @@
       "automerge": true,
       "rebaseWhen": "behind-base-branch"
     }
-  ],
-  "ignorePaths": [
-    "skills/**/assets/**/package.json",
-    "skills/devops/github-templates/assets/*.yml.tmpl"
-  ],
-  "platformAutomerge": false,
-  "automergeStrategy": "squash",
-  "rebaseWhen": "conflicted"
+  ]
 }
