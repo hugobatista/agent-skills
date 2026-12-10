@@ -1,6 +1,9 @@
-import { Show, type Accessor } from "solid-js"
+import { Show, createSignal, type Accessor } from "solid-js"
 import { usePlugin } from "@opencode/plugin/gui"
+import { createDebugClient, type DebugInfo } from "./debug-client"
+import { DebugSection } from "./debug-section"
 import type { PluginSettings } from "./settings"
+import { PLUGIN_VERSION } from "./version"
 
 export type PluginSettingsPageProps = {
   readonly settings: Accessor<PluginSettings>
@@ -11,17 +14,21 @@ export type PluginSettingsPageProps = {
 }
 
 export function PluginSettingsPage(props: PluginSettingsPageProps) {
-  const ui = usePlugin().ui
+  const plugin = usePlugin()
+  const ui = plugin.ui
+  const debug = createDebugClient(() => plugin.client)
+  const [debugInfo, setDebugInfo] = createSignal<DebugInfo>()
+  void debug.info().then(setDebugInfo)
 
   return (
     <ui.SettingsLayout
       title="__TITLE__"
-      description="Shared with the TUI. Settings are stored on this server and apply live."
+      description="Settings are stored on the server and shared by the TUI and Desktop. Changes apply live."
     >
       <Show when={props.error()}>
         {(message) => (
           <ui.SettingsSection title="Connection">
-            <ui.SettingsRow title="Shared settings unavailable" description={message()}>
+            <ui.SettingsRow title="Server unavailable" description={message()}>
               <ui.Button size="small" onClick={props.refresh}>
                 Retry
               </ui.Button>
@@ -39,6 +46,7 @@ export function PluginSettingsPage(props: PluginSettingsPageProps) {
             onChange={(checked) => props.save({ ...props.settings(), enabled: checked })}
           />
         </ui.SettingsRow>
+        <Show when={props.settings().enabled}>
         <ui.SettingsRow id="__ID__-label" title="Label" description="Text shown by the plugin.">
           <div style={{ width: "320px", "max-width": "100%" }}>
             <ui.TextInput
@@ -48,13 +56,50 @@ export function PluginSettingsPage(props: PluginSettingsPageProps) {
             />
           </div>
         </ui.SettingsRow>
+        </Show>
       </ui.SettingsSection>
 
+      <Show when={props.settings().enabled}>
+        <>
+      <DebugSection
+        debug={() => props.settings().debug}
+        onToggle={(enabled) => props.save({ ...props.settings(), debug: enabled })}
+        info={debugInfo}
+        onClear={async () => {
+          await debug.clear()
+          setDebugInfo(await debug.info())
+        }}
+      />
+
       <ui.SettingsSection title="Reset">
-        <ui.SettingsRow id="__ID__-reset" title="Reset to defaults" description="Remove the stored settings.">
-          <ui.Button size="small" onClick={props.reset}>
+        <ui.SettingsRow
+          id="__ID__-reset"
+          title="Reset settings"
+          description="Restore the built-in settings. Stored data is kept."
+        >
+          <ui.Button
+            size="small"
+            onClick={() => {
+              void plugin.dialogs.confirm({
+                title: "Reset settings?",
+                description: "Restore the built-in settings. Stored data is kept.",
+                confirm: "Reset",
+                danger: true,
+              }).then((confirmed) => {
+                if (confirmed) props.reset()
+              })
+            }}
+          >
             Reset
           </ui.Button>
+        </ui.SettingsRow>
+      </ui.SettingsSection>
+        </>
+      </Show>
+
+      <ui.SettingsSection title="About">
+        <ui.SettingsRow id="__ID__-version" title="Version" description="Installed __TITLE__ plugin version.">
+          <span>{`v${PLUGIN_VERSION}`}</span>
         </ui.SettingsRow>
       </ui.SettingsSection>
     </ui.SettingsLayout>

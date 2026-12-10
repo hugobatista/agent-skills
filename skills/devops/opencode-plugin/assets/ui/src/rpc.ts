@@ -5,7 +5,9 @@ const Settings = {
   properties: {
     enabled: { type: "boolean" },
     label: { type: "string" },
+    debug: { type: "boolean" },
   },
+  required: ["enabled", "label", "debug"],
   additionalProperties: false,
 } as const
 

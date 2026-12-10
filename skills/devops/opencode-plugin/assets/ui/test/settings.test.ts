@@ -9,6 +9,7 @@ test("keeps valid values and drops unknown fields", () => {
   expect(sanitizeSettings({ enabled: false, label: "custom", extra: true })).toEqual({
     enabled: false,
     label: "custom",
+    debug: false,
   })
 })
 
@@ -16,5 +17,6 @@ test("reads the RPC envelope", () => {
   expect(settingsFromEnvelope({ settings: { enabled: true, label: "hello" } })).toEqual({
     enabled: true,
     label: "hello",
+    debug: false,
   })
 })

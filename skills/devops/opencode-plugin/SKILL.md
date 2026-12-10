@@ -40,6 +40,8 @@ skills listed at the end.
    stale version.
 5. Do not duplicate CI, release or GitHub-template content. Use `node-ci`,
    `draft-release`, `github-templates`, `create-readme` and `renovate`.
+6. Every settings surface shows the installed plugin version, read from
+   `package.json`. Never hardcode it.
 
 ## Runtime model
 
@@ -109,11 +111,20 @@ Shared files:
 
 - `src/rpc.ts` — `Rpc.define` with `get`, `set`, `reset` and an `updated` event.
   Use JSON Schema; no extra dependency.
+- `src/version.ts` — `import pkg from "../package.json"` and export
+  `PLUGIN_VERSION`. Enable `resolveJsonModule`; Bun and Vite inline the value.
 - `src/settings.ts` — `PluginSettings`, defaults, `sanitizeSettings`,
   `settingsFromEnvelope`. Sanitize on every read and write.
 - `src/settings-client.ts` — one `createSettingsSync` used by both UI surfaces:
   `connect`, `refresh`, `save`, `reset`, event dedupe. The client is a getter,
   because it changes after a server restart.
+- `src/debug.ts` — the server-owned debug log at
+  `state/opencode/<id>/debug.log`: append, 1 MiB rotation, clear, private modes.
+- `src/debug-client.ts` — the GUI/TUI half: report debug/warn/error lines to the
+  server over the `debug` RPC, and read the path or clear it.
+- `src/debug-rpc.ts` — `path`, `write` and `clear` methods for the debug log.
+- `src/debug-section.tsx` — the Desktop Debug section: switch, path, copy,
+  reveal and clear.
 - `src/index.ts` — server plugin. Store with `ctx.storage.get/set/remove` and
   expose the RPC handlers. Emit `updated` after every write/reset.
 - `src/tui.tsx` — TUI surface. Register a global palette/slash command with
@@ -162,6 +173,30 @@ Rules:
 - The Desktop page opens with `ctx.layout.settings("my-plugin")`.
 - The TUI has no settings-page registry; use a command and native dialogs.
 - Both surfaces must show and edit the same values. Test both directions.
+- Both surfaces show the installed plugin version: a read-only **Version** row
+  in the Desktop **About** section and a disabled **Version** entry in the TUI
+  dialog. Read it from `src/version.ts`, never from a hardcoded string.
+- If a release replaces `options` with shared settings, import them once during
+  setup when no settings exist, write a migration marker, and never re-import
+  after a reset.
+- Every plugin has an `enabled: boolean` master switch (default `true`, first in
+  General). Off disables every runtime contribution; the settings surfaces stay
+  available. Plugins that capture data and also have a viewer expose a separate
+  `capture: boolean` (default `true`): capture off keeps the viewer and history,
+  while `enabled` off hides the runtime and surfaces.
+- Add a `debug: boolean` setting in every plugin. It gates `[<id>]` debug lines
+  written to `state/opencode/<id>/debug.log` by the server; warn/error lines are
+  always written. Cap the file at 1 MiB and rotate to `debug.log.1`.
+- Never log prompts, message content, request bodies, tokens, credentials or
+  session content. Log events, decisions, counts and safe metadata only.
+- When `enabled=false`, show only General (Enabled) and About; hide the functional sections, Debug and Reset, and use a minimal TUI menu (Enabled, Version, Done). When enabled, put General first, then the functional sections, Debug, Reset and About.
+  About/version is always the last section on both surfaces.
+- Reset lives in a dedicated Reset section with a confirmation; it restores the
+  built-in settings (including `enabled`/`capture`) and never deletes stored data.
+- Connection failures use one section: **Connection**, row **Server unavailable**,
+  and a Retry button.
+- The Debug log file row shows `path · size`; expose both from a `debug.info`
+  RPC and refresh after Clear.
 - Add a reset action that calls the RPC `reset`, which removes the storage key.
 
 ## Build
@@ -301,13 +336,17 @@ Use `draft-release` for the process. Plugin-specific checks:
   `ctx.storage`/RPC.
 - `hugobatista/opencode-usage-insights` — RPC, worker, SQLite, heavier UI.
 - `hugobatista/opencode-prompt-logger` — staging build, TUI + Desktop viewer.
-- `hugobatista/opencode-branch-guard` — minimal server-only plugin.
-- `hugobatista/opencode-skill-guard` — single-file global hook.
+- `hugobatista/opencode-branch-guard` — server + TUI + Desktop, shared settings
+  with free-text policy lists.
 
 ## Done checklist
 
 - [ ] Surface chosen: server-only, or TUI + Desktop.
 - [ ] Settings in `ctx.storage`, shared by RPC; no separate config file.
+- [ ] Installed version shown in the TUI and Desktop settings (from `package.json`).
+- [ ] `enabled` master present; `capture` only for capture+viewer plugins.
+- [ ] Debug setting, log file/info size, `debug` RPC and Debug section present; no content logged.
+- [ ] Reset section with confirmation; Connection section/Retry; About last.
 - [ ] `exports`, build, declarations and GUI bundle correct.
 - [ ] Typecheck, tests, build and `check:package` pass.
 - [ ] Host Bun/SDK resolved dynamically in CI; lockfile frozen.

@@ -1,11 +1,13 @@
 export type PluginSettings = {
   readonly enabled: boolean
   readonly label: string
+  readonly debug: boolean
 }
 
 export const DEFAULT_SETTINGS: PluginSettings = {
   enabled: true,
   label: "__TITLE__",
+  debug: false,
 }
 
 /** Normalize stored or received settings, falling back per field. */
@@ -14,6 +16,7 @@ export function sanitizeSettings(value: unknown): PluginSettings {
   return {
     enabled: typeof record.enabled === "boolean" ? record.enabled : DEFAULT_SETTINGS.enabled,
     label: typeof record.label === "string" ? record.label : DEFAULT_SETTINGS.label,
+    debug: typeof record.debug === "boolean" ? record.debug : DEFAULT_SETTINGS.debug,
   }
 }
 
