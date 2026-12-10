@@ -128,7 +128,7 @@ node <skill-dir>/scripts/protect-main.mjs \
 
 The rule requires checks from the GitHub Actions app, requires signed commits, and blocks force pushes and deletions. Administrator bypass and direct pushes stay enabled.
 
-The helper defaults are permissive: administrator bypass and direct pushes are allowed. `agent-skills` itself is an exception: its default branch requires `lint`, requires signed commits, and sets `enforce_admins=true`, so administrators cannot bypass the required checks. It does not currently require a pull request, so direct pushes are not formally blocked.
+The helper defaults are permissive: administrator bypass and direct pushes are allowed. `agent-skills` itself uses the same defaults: its default branch requires `lint`, requires signed commits, and allows administrator bypass. It does not currently require a pull request, so direct pushes are not formally blocked.
 
 ### Badges
 
