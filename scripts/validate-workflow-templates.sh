@@ -33,3 +33,6 @@ mapfile -t repo_workflows < <(
 
 actionlint -no-color "${rendered[@]}"
 actionlint -no-color "${repo_workflows[@]}"
+
+python3 scripts/check-workflow-injection.py \
+  "${rendered[@]}" "${repo_workflows[@]}"

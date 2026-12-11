@@ -155,6 +155,8 @@ Each template file lives in `assets/`. Read the `.yml.tmpl` with the Read tool, 
 
 For monorepos, set `defaults.run.working-directory`, set the action's `pyproject-path`/`python-version-file` inputs to the subdirectory paths, and add the subdirectory paths to the workflow filters. Do not add a separate `test-latest` job: the `test` job already covers the runtime conditionally.
 
+Never put `${{ inputs.* }}` or `${{ steps.* }}` inside a `run:` block. Pass the value through `env:` and use a quoted shell variable; validate it with a strict regex before use. The release templates already do this.
+
 Create the directory before writing:
 ```
 mkdir -p .github/workflows
