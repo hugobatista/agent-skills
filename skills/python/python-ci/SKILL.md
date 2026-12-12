@@ -157,6 +157,8 @@ For monorepos, set `defaults.run.working-directory`, set the action's `pyproject
 
 Never put `${{ inputs.* }}` or `${{ steps.* }}` inside a `run:` block. Pass the value through `env:` and use a quoted shell variable; validate it with a strict regex before use. The release templates already do this.
 
+The PyPI template builds in the `pypi` job and publishes in a separate `publish` job, so the build backend never sees the OIDC token.
+
 Create the directory before writing:
 ```
 mkdir -p .github/workflows
