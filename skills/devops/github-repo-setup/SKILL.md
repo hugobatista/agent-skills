@@ -1,17 +1,19 @@
 ---
 name: github-repo-setup
 description: >-
-  Create and configure a GitHub repository: description, topics, default-branch
-  protection, and an optional GitHub Sponsors button for public repositories.
-  Use when creating a new GitHub repo or completing its initial setup.
+  Create and configure a GitHub repository: description, topics, notification
+  subscription, default-branch protection, and an optional GitHub Sponsors
+  button for public repositories. Use when creating a new GitHub repo or
+  completing its initial setup.
 author: hugobatista
 ---
 
 # github-repo-setup
 
 Configure a GitHub repository from scratch: create it if it does not exist,
-set the "About" description and topics, ask about the sponsor button for
-public repositories, and apply the default branch protection policy.
+set the "About" description and topics, subscribe to notifications, ask about
+the sponsor button for public repositories, and apply the default branch
+protection policy.
 
 ## Prerequisites
 
@@ -50,7 +52,42 @@ gh repo view <owner>/<repo>
 If the repository is empty (no default branch), create an initial commit
 before applying branch protection.
 
-### Step 2: Set the description and homepage
+### Step 2: Subscribe to notifications
+
+Check the current state first:
+
+```bash
+gh api "repos/<owner>/<repo>/subscription" --jq .subscribed 2>/dev/null || echo "not-subscribed"
+```
+
+A `404` (shown as `not-subscribed`) means the repository is not watched. If it
+is already subscribed, skip this step.
+
+Otherwise ask, with the default already implied:
+
+> Queres subscrever as notificações deste repositório? (default: sim)
+
+If the user accepts, subscribe:
+
+```bash
+gh api -X PUT "repos/<owner>/<repo>/subscription" \
+  -H "Accept: application/vnd.github+json" \
+  -f subscribed=true
+```
+
+The subscription API has no issues-only mode: `subscribed=true` is
+**All Activity** (issues, pull requests, releases, discussions, and security
+alerts). If the user wants issues only, tell them to use
+**Watch → Custom → Issues** in the repository UI instead, and do not set the
+subscription.
+
+Verify with:
+
+```bash
+gh api "repos/<owner>/<repo>/subscription" --jq .subscribed
+```
+
+### Step 3: Set the description and homepage
 
 Read the project metadata from `pyproject.toml` (`[project].description`),
 `package.json` (`description`), `Cargo.toml`, or the first paragraph of
@@ -65,7 +102,7 @@ gh repo edit <owner>/<repo> \
 
 Omit `--homepage` when there is no URL.
 
-### Step 3: Set topics
+### Step 4: Set topics
 
 Propose 5-15 topics from the language, framework, integrations, and purpose.
 Use lowercase hyphenated slugs. GitHub accepts up to 20 topics. Ask the user
@@ -87,7 +124,7 @@ Verify with:
 gh api "repos/<owner>/<repo>/topics" --jq .names
 ```
 
-### Step 4: Sponsor button (public repositories only)
+### Step 5: Sponsor button (public repositories only)
 
 Ask only when the repository is public:
 
@@ -132,7 +169,7 @@ If the page still shows `false`, wait a few seconds and retry. A missing
 button after a retry means the repository feature or the funding file was not
 applied correctly.
 
-### Step 5: Branch protection
+### Step 6: Branch protection
 
 Ask:
 
@@ -190,12 +227,13 @@ force pushes, deletions, and admin bypass.
 Private repositories on GitHub Free cannot use branch protection. Tell the
 user instead of promising it.
 
-### Step 6: Verify and report
+### Step 7: Verify and report
 
 Print a short table with:
 
 - repository URL and visibility;
 - description and topic count;
+- notification subscription state;
 - sponsor button state (public repositories);
 - required checks and strict mode;
 - signed commits, force pushes, deletions, and admin bypass.
@@ -206,4 +244,5 @@ Print a short table with:
 - Never create an account-level default funding file.
 - Never disable commit signing.
 - Never publish packages, releases, or container images.
+- Never change notification settings without asking.
 - Ask before changing repository settings or pushing commits.

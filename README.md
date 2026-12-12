@@ -59,7 +59,7 @@ trigger description, so you can see when the agent picks it up. Skills marked
 |---|---|---|
 | `renovate` 🔒 | Renovate configuration for GitHub. Pinned actions and Docker digests, strict 30-day release gate, GHCR timestamp caveats. | Adding or changing automated dependency updates. |
 | `github-templates` | Issue and PR templates, plus `CONTRIBUTING.md`. | Initialising a GitHub project or adding templates. |
-| `github-repo-setup` | Create and configure a GitHub repo: description, topics, branch protection, and optional sponsor button. | Creating a new GitHub repository or completing its initial setup. |
+| `github-repo-setup` | Create and configure a GitHub repo: description, topics, notifications, branch protection, and optional sponsor button. | Creating a new GitHub repository or completing its initial setup. |
 | `node-ci` | GitHub Actions CI for Node.js and Bun. Typecheck, tests, draft releases, npm publish via OIDC. | Setting up CI for a Node or Bun project. |
 | `draft-release` 🔒 | Draft GitHub release for npm and PyPI projects: version bump, checklist, assets, notes. Never publishes. | Preparing a release for manual review. |
 | `opencode-plugin` 🔒 | OpenCode plugin lifecycle: server hooks, TUI + Desktop UI, shared SDK storage settings, Bun host compatibility, build/test, CI and publishing. | Creating or modifying an OpenCode plugin. |
