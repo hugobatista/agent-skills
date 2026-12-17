@@ -20,12 +20,20 @@ const Envelope = {
 
 const Empty = { type: "object", additionalProperties: false } as const
 
+const Version = {
+  type: "object",
+  properties: { version: { type: "string" } },
+  required: ["version"],
+  additionalProperties: false,
+} as const
+
 export const PluginSettingsRpc = Rpc.define({
   id: "__ID__.settings",
   methods: {
     get: { input: Empty, output: Envelope },
     set: { input: Envelope, output: Envelope },
     reset: { input: Empty, output: Envelope },
+    version: { input: Empty, output: Version },
   },
   events: {
     updated: { schema: Envelope },

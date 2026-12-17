@@ -22,6 +22,7 @@ Options:
   --description <text>     Package description
   --author <name>          Author name (default: Hugo Batista)
   --opencode-version <x.y.z>  Skip resolving the latest stable version
+  --contract <x.y>         Skip reading the host plugin contract
   -h, --help               Show this help`)
 }
 
@@ -32,6 +33,7 @@ let description = "An OpenCode plugin."
 let author = "Hugo Batista"
 let mode = "server"
 let opencodeVersion
+let contractVersion
 
 for (let index = 0; index < args.length; index += 1) {
   const arg = args[index]
@@ -39,6 +41,7 @@ for (let index = 0; index < args.length; index += 1) {
   else if (arg === "--description") description = args[++index]
   else if (arg === "--author") author = args[++index]
   else if (arg === "--opencode-version") opencodeVersion = args[++index]
+  else if (arg === "--contract") contractVersion = args[++index]
   else if (arg === "--server") mode = "server"
   else if (arg === "--ui") mode = "ui"
   else if (arg === "--help" || arg === "-h") {
@@ -148,6 +151,30 @@ async function resolveOpencodeVersion() {
   }
 }
 
+async function resolveContract(version, explicit) {
+  if (explicit) {
+    if (!/^\d+\.\d+$/.test(explicit)) fail(`invalid host contract: ${explicit}`)
+    return explicit
+  }
+  try {
+    const response = await fetch(
+      `https://raw.githubusercontent.com/${OPENCODE_REPO}/v${encodeURIComponent(version)}/packages/desktop/crates/opencode-plugin-spec/contract.json`,
+      {
+        headers: { "User-Agent": "opencode-plugin-scaffold" },
+        signal: AbortSignal.timeout(30_000),
+      },
+    )
+    if (!response.ok) throw new Error(`contract.json HTTP ${response.status} for v${version}`)
+    const contract = await response.json()
+    if (typeof contract?.contract !== "string" || !/^\d+\.\d+$/.test(contract.contract)) {
+      throw new Error(`invalid host contract for v${version}`)
+    }
+    return contract.contract
+  } catch (cause) {
+    fail(`could not resolve the host contract (${cause.message}). Pass --contract <x.y>.`)
+  }
+}
+
 if (existsSync(targetPath)) {
   const entries = await readdir(targetPath)
   if (entries.length > 0) fail(`target is not empty: ${targetPath}`)
@@ -168,6 +195,7 @@ for (const file of ["host-bun.sh", "host-sdk.sh", "check-host.sh"]) {
 await cp(join(skillRoot, "assets", "opencode.json.example"), join(targetPath, "opencode.json.example"))
 
 const version = await resolveOpencodeVersion()
+const contract = await resolveContract(version, contractVersion)
 const replacements = {
   __NAME__: name,
   __ID__: id,
@@ -175,6 +203,7 @@ const replacements = {
   __DESCRIPTION__: description,
   __AUTHOR__: author,
   __OPENCODE_VERSION__: version,
+  __CONTRACT__: contract,
   __YEAR__: String(new Date().getFullYear()),
   __SLASH__: id,
 }
