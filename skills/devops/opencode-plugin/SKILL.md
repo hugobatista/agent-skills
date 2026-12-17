@@ -237,13 +237,17 @@ bun run check:package   # UI: validates exports and GUI host requires
 OpenCode is a Bun binary. The plugin runs in the host's Bun, so CI must use the
 host's version:
 
-1. Resolve the latest stable OpenCode tag:
-   `gh api repos/sst/opencode/releases/latest --jq .tag_name`.
+1. Resolve the newest stable OpenCode release: list
+   `repos/sst/opencode/releases?per_page=100`, skip drafts and prereleases,
+   and pick the newest tag whose trailing version (`opencode-v2.5.1` → `2.5.1`)
+   matches that tag's `package.json` `version`. Do not use
+   `releases/latest`: the repo also publishes companion packages such as
+   `process-daemon-v0.6.1`.
 2. Read that tag's `package.json` `packageManager` (e.g. `bun@1.4.4`).
 3. Pass that version to `oven-sh/setup-bun`.
 4. `bun install --frozen-lockfile`.
 5. In lint/test only, overlay the matching SDK:
-   `bun add --no-save --exact @opencode/plugin@<tag> @opencode/theme@<tag>`.
+   `bun add --no-save --exact @opencode/plugin@<version> @opencode/theme@<version>`.
    `--no-save` keeps `package.json` and `bun.lock` untouched.
 6. Set `engines.opencode` to the version you test. Keep peer ranges broader only
    if you intentionally support older hosts.

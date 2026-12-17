@@ -73,30 +73,73 @@ function normalizeVersion(value) {
   return version
 }
 
-async function resolveOpencodeVersion() {
-  if (opencodeVersion) return normalizeVersion(opencodeVersion)
+const OPENCODE_REPO = "sst/opencode"
+const RELEASE_TAG = /^(?:[A-Za-z0-9][A-Za-z0-9._-]*-)?v?(\d+\.\d+\.\d+)$/
+const MAX_RELEASE_CANDIDATES = 10
 
+function releaseVersion(tag) {
+  const match = RELEASE_TAG.exec(String(tag).trim())
+  return match === null ? undefined : match[1]
+}
+
+async function fetchPackageJson(tag) {
+  const response = await fetch(
+    `https://raw.githubusercontent.com/${OPENCODE_REPO}/${encodeURIComponent(tag)}/package.json`,
+    {
+      headers: { "User-Agent": "opencode-plugin-scaffold" },
+      signal: AbortSignal.timeout(30_000),
+    },
+  )
+  if (response.status === 404) return undefined
+  if (!response.ok) throw new Error(`package.json HTTP ${response.status} for ${tag}`)
+  return await response.json()
+}
+
+async function releaseTags() {
   try {
-    const tag = execFileSync(
+    const output = execFileSync(
       "gh",
-      ["api", "repos/sst/opencode/releases/latest", "--jq", ".tag_name"],
+      [
+        "api",
+        `repos/${OPENCODE_REPO}/releases?per_page=100`,
+        "--jq",
+        '.[] | select((.draft | not) and (.prerelease | not)) | .tag_name',
+      ],
       { encoding: "utf8" },
-    ).trim()
-    return normalizeVersion(tag)
+    )
+    return output.split("\n").map((line) => line.trim()).filter(Boolean)
   } catch {
     // Fall through to the GitHub API.
   }
 
+  const headers = { "User-Agent": "opencode-plugin-scaffold" }
+  const token = process.env.GITHUB_TOKEN ?? process.env.GH_TOKEN
+  if (token) headers.Authorization = `Bearer ${token}`
+  const response = await fetch(`https://api.github.com/repos/${OPENCODE_REPO}/releases?per_page=100`, {
+    headers,
+    signal: AbortSignal.timeout(30_000),
+  })
+  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  const releases = await response.json()
+  return releases
+    .filter((release) => !release.draft && !release.prerelease)
+    .map((release) => release.tag_name)
+}
+
+async function resolveOpencodeVersion() {
+  if (opencodeVersion) return normalizeVersion(opencodeVersion)
+
   try {
-    const headers = { "User-Agent": "opencode-plugin-scaffold" }
-    const token = process.env.GITHUB_TOKEN ?? process.env.GH_TOKEN
-    if (token) headers.Authorization = `Bearer ${token}`
-    const response = await fetch("https://api.github.com/repos/sst/opencode/releases/latest", {
-      headers,
-    })
-    if (!response.ok) throw new Error(`HTTP ${response.status}`)
-    const data = await response.json()
-    return normalizeVersion(data.tag_name)
+    let tried = 0
+    for (const tag of await releaseTags()) {
+      const version = releaseVersion(tag)
+      if (version === undefined) continue
+      tried += 1
+      if (tried > MAX_RELEASE_CANDIDATES) break
+      const pkg = await fetchPackageJson(tag)
+      if (pkg?.version === version) return version
+    }
+    throw new Error("no stable OpenCode release matched its package.json version")
   } catch (cause) {
     fail(
       `could not resolve the latest OpenCode version (${cause.message}). ` +
