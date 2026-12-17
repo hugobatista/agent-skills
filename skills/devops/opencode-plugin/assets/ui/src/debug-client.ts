@@ -4,7 +4,7 @@ import { PluginDebugRpc } from "./debug-rpc"
 export type DebugDetails = Record<string, unknown>
 
 /**
- * Client-side half of the debug system: every surface reports to the server,
+ * TUI client half of the debug system: the TUI reports to the server,
  * which owns the log file. A debug write is fire-and-forget; warn and error
  * also reach the local console so a developer sees them immediately.
  */

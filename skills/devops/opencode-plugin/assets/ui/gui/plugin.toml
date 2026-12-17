@@ -1,0 +1,8 @@
+#:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
+id = "__ID__"
+name = "__TITLE__"
+version = "0.1.0"
+description = "__DESCRIPTION__"
+contract = "__CONTRACT__"
+entry = "init.tsx"
+capabilities = ["server-write"]

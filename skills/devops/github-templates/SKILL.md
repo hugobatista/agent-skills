@@ -32,7 +32,22 @@ Check which of these already exist:
 - `.github/PULL_REQUEST_TEMPLATE.md`
 - `CONTRIBUTING.md`
 
-List which ones exist and which are missing.
+List which ones exist, which are missing, and which **drifted** from the
+canonical assets in `assets/`:
+
+- `feature_request.md` is the current template: title `[FEATURE]: ` and
+  sections Summary, Motivation, Proposed Solution, Alternatives, Additional
+  Context. Older variants such as `[FEAT]: ` with Checklist/Problem/Proposed
+  solution, or repo-specific notes added inside the template, are drift.
+- `bug_report.md` (`[BUG]: `), `security_report.md` (`[SECURITY]: `) and
+  `config.yml` (`blank_issues_enabled: false`) must also come from their
+  assets.
+- After substituting `{{project_name}}` and the optional `{{docs_url}}` block,
+  only those substitutions may differ between repos. Repo-specific guidance
+  belongs in `CONTRIBUTING.md` or the README, not in an issue template.
+
+All repos should carry the same generated templates. Replace drifted files
+from the canonical asset; do not preserve an old prefix or local edits.
 
 ### Step 3: Gather project metadata
 
@@ -81,10 +96,11 @@ setup_steps: "" (omit section)
 
 ### Step 4: Present options
 
-Ask the user which templates to create. Pre-check all missing items by default.
+Ask the user which templates to create or replace. Pre-check all missing and
+drifted items by default.
 
 ```
-The following files are missing:
+The following files are missing or drifted:
 ☑ .github/ISSUE_TEMPLATE/bug_report.md
 ☑ .github/ISSUE_TEMPLATE/feature_request.md  
 ☑ .github/ISSUE_TEMPLATE/security_report.md
@@ -92,7 +108,7 @@ The following files are missing:
 ☑ .github/PULL_REQUEST_TEMPLATE.md
 ☑ CONTRIBUTING.md
 
-Create all of these?
+Create or replace all of these?
 ```
 
 If the user declines all, exit.

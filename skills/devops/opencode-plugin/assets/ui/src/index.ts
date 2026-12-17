@@ -3,6 +3,7 @@ import { PluginDebugRpc } from "./debug-rpc"
 import { clearDebug, debugPath, debugSize, writeDebug } from "./debug"
 import { PluginSettingsRpc } from "./rpc"
 import { sanitizeSettings, settingsFromEnvelope, type PluginSettings } from "./settings"
+import { PLUGIN_VERSION } from "./version"
 
 // The server owns the canonical settings. The TUI and the desktop app edit the
 // same object through this RPC, and both receive the `updated` event.
@@ -29,6 +30,7 @@ export default Plugin.define({
         if (wasDebug) writeDebug("debug", "settings reset")
         return { settings }
       },
+      version: async () => ({ version: PLUGIN_VERSION }),
     })
 
     notify = (next) => registration.events.emit("updated", { settings: next })

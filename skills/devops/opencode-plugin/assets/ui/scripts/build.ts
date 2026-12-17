@@ -1,5 +1,6 @@
 // Build the server, TUI and RPC entries with Bun, then emit declarations.
-// The desktop bundle is built separately by Vite (see vite.config.ts).
+// The Desktop GUI is a zero-build Psychoscript folder under gui/:
+// gui/plugin.toml + gui/init.tsx ship as source and are not bundled here.
 import solidPlugin from "@opentui/solid/bun-plugin"
 
 const result = await Bun.build({
@@ -9,13 +10,12 @@ const result = await Bun.build({
   format: "esm",
   sourcemap: "external",
   plugins: [solidPlugin],
-  // Host-provided modules stay external. The Desktop bundle is built by Vite.
+  // Host-provided modules stay external.
   external: [
     "@opencode/plugin",
     "@opencode/plugin/rpc",
     "@opencode/plugin/tui",
     "@opencode/plugin/tui/context",
-    "@opencode/plugin/gui",
     "@opencode/theme",
     "@opentui/core",
     "@opentui/solid",
@@ -40,4 +40,4 @@ if (tsc.exitCode !== 0) {
   process.exit(1)
 }
 
-console.log("built dist/index.js, dist/rpc.js, dist/tui.js and declarations")
+console.log("built dist/index.js, dist/rpc.js, dist/tui.js and declarations; gui/ ships as source")

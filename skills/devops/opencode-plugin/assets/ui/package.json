@@ -15,6 +15,7 @@
   },
   "files": [
     "dist",
+    "gui",
     "README.md",
     "LICENSE"
   ],
@@ -34,14 +35,14 @@
       "import": "./dist/rpc.js",
       "default": "./dist/rpc.js"
     },
-    "./gui-experimental": "./dist/gui-experimental.cjs"
+    "./gui-experimental": "./gui/plugin.toml"
   },
   "scripts": {
     "test": "bun test",
-    "typecheck": "bun node_modules/typescript/lib/tsc.js --noEmit && bun node_modules/typescript/lib/tsc.js -p tsconfig.gui.json --noEmit",
+    "typecheck": "bun node_modules/typescript/lib/tsc.js --noEmit && bun node_modules/typescript/lib/tsc.js -p gui/tsconfig.json --noEmit",
     "check:host": "bash scripts/check-host.sh",
     "check:package": "bun run scripts/check-package.ts",
-    "build": "bun run scripts/build.ts && bun node_modules/vite/bin/vite.js build",
+    "build": "bun run scripts/build.ts",
     "prepublishOnly": "bun run typecheck && bun run build && bun test && bun run check:package"
   },
   "peerDependencies": {
@@ -60,8 +61,6 @@
     "@types/bun": "^1.4.5",
     "@types/node": "^24.0.0",
     "solid-js": "1.9.20",
-    "typescript": "^5.9.3",
-    "vite": "^8.4.0",
-    "vite-plugin-solid": "^2.11.17"
+    "typescript": "^5.9.3"
   }
 }
