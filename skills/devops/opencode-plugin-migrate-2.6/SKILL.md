@@ -17,10 +17,6 @@ must become a zero-build Psychoscript folder; the server, TUI, RPC and stored
 data must keep working. This skill is for existing repositories only. To create
 a new 2.6 plugin, use the `opencode-plugin` skill instead.
 
-The skill is generic: never hardcode plugin names, repository names, authors or
-personal paths. Work from the repository passed as the argument (or the current
-directory).
-
 ## Prerequisites
 
 | Requirement | Check | If missing |
@@ -272,8 +268,3 @@ Read `references/validation.md`.
 
 - `opencode-plugin` — authoring/conventions for new 2.6 plugins (load it
   alongside this migration skill).
-- `node-ci` — base CI workflows and guardrails.
-- `draft-release` 🔒 — release preparation.
-- `github-templates` — canonical issue/PR templates and CONTRIBUTING.
-- `create-readme` — README updates.
-- `commit-message` — conventional commit messages.
