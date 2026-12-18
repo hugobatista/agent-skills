@@ -1,5 +1,45 @@
 # Layout and shared code for a 2.6 Desktop GUI
 
+## User-facing explanation (present before asking)
+
+The references explain the model to the agent; the user has not seen them.
+Before showing a tree or asking a strategy/layout question, explain in the
+conversation:
+
+> OpenCode 2.6 Desktop loads the GUI from the folder containing `plugin.toml`
+> and allows imports only from files inside that folder (no npm packages,
+> `@opencode/client`, `effect`, `solid-js`, Node/Bun or DOM). The server and
+> TUI still run as normal host modules and can share pure logic in `src/`.
+> When the GUI imports pure logic that server/TUI also use, that logic must
+> be reachable inside the GUI manifest folder, copied there, or the manifest
+> must live in a folder that already contains it.
+>
+> Options:
+>
+> | Strategy | What it does | Tradeoff |
+> |---|---|---|
+> | A (default) | Move pure kernel into `<manifest-dir>/lib/`; server/TUI import it too | Single source; larger move/import diff |
+> | B | Keep `src/` canonical; generate a checked copy into `<manifest-dir>/lib/` | No source moves; sync step and duplicate files in package |
+> | C | Put `plugin.toml` inside an existing source folder (e.g. `src/`) | Nothing moves; host reads/hashes server+TUI files too; test first |
+> | E | Duplicate logic inside the GUI folder | Avoid: TUI and Desktop drift |
+>
+> Recommended: Strategy A when the target host supports TS/TSX (2.6.3 does),
+> because it keeps one source and no duplication/copied files. Strategy B only
+> if you require the existing source tree to stay canonical or the target
+> host cannot load shared TS modules.
+
+Then show the concrete baseline tree and only after that ask any decision
+question. If the question tool is used, repeat the context, baseline default
+and tradeoff in the question text; never ask a bare "do you want option X?".
+
+The optional `src/ → server/ + tui/` reorganisation is a **later optional
+offer**, not the first question and not required for 2.6. Present the baseline
+plan (keep existing `src/` layout + move shared pure kernel into
+`<manifest-dir>/lib/`) first, then explain that a separate refactor can split
+`server/`, `tui/` and optional `protocol/` for clearer dependency boundaries
+at the cost of larger changes to exports/build/tsconfig/tests, and ask only
+then whether the user wants that additional phase.
+
 ## What the Desktop host loads
 
 OpenCode Desktop 2.6 loads a Psychoscript plugin from a **folder**. The folder
@@ -231,20 +271,30 @@ the plugin repository:
 - the purity rule for that folder and the check that enforces it;
 - which files are contract declarations and which are host bindings.
 
-## Optional layout reorganisation (propose, do not force)
+## Optional layout reorganisation (later offer, do not force)
 
 Preserve the existing source layout by default. Splitting `server/`, `tui/`
 and contract bindings into separate folders is **not** a 2.6 requirement and
-must not happen silently.
+must not happen silently or be asked before explaining the baseline plan.
 
-Offer it to the user as an optional or separate additional phase when the
-plugin is hybrid (server + TUI + Desktop) and Psychoscript's dependency
-boundaries make the current layout unclear. Explain the benefit: it makes the
-allowed dependency direction explicit (server/TUI can import the pure
-`gui/lib` kernel; the GUI can never import server/TUI code) and reduces
-accidental coupling. Explain the cost: a larger refactor/diff touching imports,
-exports, tsconfigs, build entries and tests. Only execute it when the user
-accepts.
+After presenting the shared-code explanation and baseline tree, offer it to
+the user as an optional or separate additional phase when the plugin is hybrid
+(server + TUI + Desktop) and Psychoscript's dependency boundaries make the
+current layout unclear. Say explicitly:
+
+- **Baseline (recommended default):** keep the existing `src/` layout and move
+  only the shared pure kernel into `<manifest-dir>/lib`.
+- **Optional separate refactor:** split `src/` into `server/` and `tui/` (and
+  optionally host-bound `protocol/`), updating imports/exports/build/tests.
+- **Benefit:** explicit dependency direction (server/TUI may import the pure
+  GUI-folder kernel; the GUI can never import server/TUI code), less accidental
+  coupling.
+- **Cost:** larger diff/refactor; not needed for 2.6.
+- Only execute when the user explicitly accepts.
+
+Make any question self-contained by including that context in the question
+rather than asking only "Do you want the optional source-layout
+reorganisation?". Never ask it as the first message of the migration.
 
 Generic optional shape:
 

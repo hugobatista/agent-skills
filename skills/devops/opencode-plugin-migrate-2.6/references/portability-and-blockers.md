@@ -120,7 +120,25 @@ Shared pure modules imported by GUI:
 
 RPC/settings/version present:
 - ...
+
+Why a shared-code decision is needed:
+- <short explanation of manifest-folder confinement and server/TUI sharing>
+
+Shared-code strategies considered:
+- A (default): ... / B: ... / C: ... / E (avoid): ...
+Recommendation: A because ...
+
+Baseline plan / tree: ...
+
+Optional later phase (not required for 2.6; ask only with context above):
+- split src/ into server/ and tui/ (+ optional protocol/)
+- benefit: clearer dependency boundaries
+- cost: larger refactor touching exports/build/tsconfig/tests
 ```
+
+Do not print a strategy tree or ask a strategy/layout question before the
+"Why a shared-code decision is needed" and strategy summary have been shown to
+the user.
 
 A blocker report is a valid outcome of the skill. Do not pretend that DOM
 scrolling, host layout hacks or `effect` schemas have a Psychoscript

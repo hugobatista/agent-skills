@@ -81,6 +81,44 @@ cross-platform Node ESM and never modify the plugin repository.
 
 ## Workflow
 
+### Explain before asking
+
+The references explain the new model to the agent; the **user has not seen
+them**. Before presenting a migration plan or asking any question about
+strategies, layout or module format, put a short explanation in the
+conversation:
+
+1. **Why a decision is needed.** OpenCode 2.6 Desktop loads the GUI from the
+   folder containing `plugin.toml` and can import only files inside that folder
+   (no npm, `@opencode/client`, `effect`, `solid-js`, Node/Bun or DOM). The
+   server and TUI still run as normal modules and can share pure code in
+   `src/`. If the GUI imports pure logic also used by server/TUI, that logic
+   must be reachable inside the GUI manifest folder, copied there, or the
+   manifest must live in a folder that already contains it.
+2. **The strategies in plain terms** (a small table: what each does and its
+   tradeoff):
+   - **A — move the pure kernel into `<manifest-dir>/lib`** as the single
+     source; server/TUI import it too (default when the host supports TS/TSX).
+   - **B — keep `src/` canonical and generate a checked copy** into
+     `<manifest-dir>/lib` (extra sync/drift check and packaged copy).
+   - **C — put `plugin.toml` in an existing source folder** such as `src/`
+     (no move/copy, but the host reads/hashes server+TUI files too).
+   - **E — duplicate the logic** (avoid: TUI and Desktop drift).
+3. **Your recommendation and the reason** (normally A), then the concrete
+   tree/plan as a consequence of the explanation.
+4. Only after that, ask a decision question if one is genuinely needed. A
+   `question` tool prompt must be self-contained: repeat the context,
+   baseline recommendation and tradeoff in the question text, not just a bare
+   "do you want option X?".
+5. **The optional `src/ → server/ + tui/` layout reorganisation is a later,
+   separate offer.** First present the baseline plan (keep existing `src/` and
+   move only the shared pure kernel into `<manifest-dir>/lib`). Then, if
+   useful, explain the optional refactor and its tradeoff (clearer Psychoscript
+   dependency boundaries vs larger changes to exports/build/tsconfig/tests) and
+   ask whether the user wants it as an additional phase. Never open with this
+   question before explaining the shared-code problem and strategies; never
+   apply it without explicit acceptance.
+
 ### Phase 0 — Audit and portability gate
 
 ```sh
@@ -104,7 +142,9 @@ the report and ask the user how to proceed. Do not start the port yet.
 
 ### Phase 1 — Choose layout and shared-code strategy
 
-Read `references/layout-and-shared-code.md`.
+Read `references/layout-and-shared-code.md` and follow **Explain before
+asking**. Present the limitation, the strategy table, your recommendation and
+the baseline tree before asking anything.
 
 - No shared pure code → create the manifest folder (default `gui/`) with
   `plugin.toml`, entry file, locales/icons and GUI modules.
@@ -122,10 +162,13 @@ Read `references/layout-and-shared-code.md`.
 - Keep pure RPC contract data importable by the GUI; bind it with
   `Rpc.define(...)` separately in the server and TUI, and call it through
   `Server.RpcAsync`/`Server.OnEvent` from the GUI.
-- After the strategy choice, **offer the optional layout reorganisation phase**
-  to the user: splitting `src/` into `server/`, `tui/` and optional `protocol/`
-  makes the Psychoscript dependency boundary clearer and reduces accidental
-  coupling, but is a separate refactor. Only perform it if the user accepts.
+- After the explanation and baseline strategy/plan are on the table, offer
+  the **optional layout reorganisation phase** (splitting `src/` into
+  `server/`, `tui/` and optional `protocol/`) as a separate, later decision.
+  Spell out the benefit (clearer dependency boundaries under Psychoscript) and
+  the cost (larger refactor across exports/build/tsconfig/tests). Do not ask
+  the layout question first or without that context; only perform it if the
+  user accepts.
 
 ### Phase 2 — Package, build and CI updates
 
