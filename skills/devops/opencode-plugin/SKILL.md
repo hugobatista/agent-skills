@@ -124,10 +124,14 @@ skills listed at the end.
     or `solid-js`. Use `ui.*` nodes and semantic tokens; icons live in
     `icons/*.svg`; catalogs live in `locales/*.json` as flat objects with
     `{{name}}` placeholders.
-- Local loading: install a published package with `opencode plugin add`
+- Local loading: ask the user for explicit confirmation before running
+  `opencode plugin add` or editing the global `opencode.json(c)`; those write
+  persistent host configuration shared by the Desktop app and all projects.
+  After approval, install a published package with `opencode plugin add`
   (writes the global `opencode.json(c)`). For a checkout, add its directory
   path to `plugins` in the global `opencode.json(c)` (configure local paths
   directly; do not assume `opencode plugin add <path>` accepts a directory).
+  Never modify the global config or install globally without that approval.
   Desktop reads GUI plugins from its local sidecar only; server/TUI parts work
   against remote servers. Use `opencode-desktop --plugin-dir <folder>` /
   `--plugin-hot` for local GUI iteration. Restart or reload after plugin or
@@ -487,6 +491,9 @@ Use `draft-release` for the process. Plugin-specific checks:
 }
 ```
 
+- Ask the user for explicit confirmation before running `opencode plugin add`
+  or editing the global `opencode.json(c)`; these change persistent host
+  configuration shared by the Desktop app and all projects.
 - For a published package, `opencode plugin add <package>` writes the global
   `opencode.json(c)` used by the Desktop app. For a local checkout, point the
   `plugins` entry at its absolute directory path (or use the CLI's local path
