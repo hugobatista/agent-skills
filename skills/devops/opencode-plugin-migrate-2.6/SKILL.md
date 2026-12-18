@@ -46,11 +46,15 @@ cross-platform Node ESM and never modify the plugin repository.
    (`plugin.toml`); do not attempt conditional exports or a bridge. `engines`
    is not host-version package selection: users pin the legacy release on
    `<2.6`.
-3. **Preserve existing parts and layout.** Keep the server, TUI, RPC, settings,
-   debug, storage and data formats that the plugin already has. Do not invent a
-   TUI where there was none, and do not remove a part that existed. Keep the
-   existing source tree by default; splitting `server/`/`tui/` is an optional
-   phase to propose to the user (see the layout reference).
+3. **Preserve existing parts and layout, except native-covered behavior.** Keep
+   the server, TUI, RPC, settings, debug, storage and data formats that the
+   plugin already has; do not invent a TUI where there was none. OpenCode 2.6 is
+   a Desktop rewrite: if the host now provides a legacy GUI feature natively
+   (for example per-session scroll memory/restore), classify it as Remove
+   (native), confirm with the user, and drop its DOM shim/store/obsolete
+   settings instead of recreating it. Keep the existing source tree by default;
+   splitting `server/`/`tui/` is an optional phase to propose to the user (see
+   the layout reference).
 4. **GUI confinement.** The Desktop loads the folder containing `plugin.toml`
    and imports only files inside that folder (plus `@opencode/plugin`,
    `@opencode/ui` and documented runtime helpers). `./gui-experimental` is the
@@ -179,6 +183,19 @@ covering:
 - custom build outputs/assets to preserve;
 - current branch state and any proposed new branch from the preflight.
 
+Native capability delta (do this before classifying a DOM/CSS feature as a
+blocker to recreate):
+
+- Check the target 2.6.x source, docs and upstream issues/PRs for native
+  coverage. Upstream issues can be closed as outdated after the Rune rewrite
+  rather than fixed in the old code; for example Desktop 2.6 already keeps and
+  restores session scroll positions natively.
+- Classify each feature **Keep**, **Adapt**, or **Remove (native)**; record the
+  native settings that replace removed plugin options.
+- Confirm removals with the user, document breaking changes and old settings
+  mapping, and state that data the new host no longer reads is not migrated or
+  deleted.
+
 Read `references/portability-and-blockers.md`. If blockers exist, stop after
 the report and ask the user how to proceed. Do not start the port yet.
 
@@ -253,6 +270,15 @@ Read `references/2.5-to-2.6-mapping.md` and
 - Port the settings page and any panels/slots/badges/menus/titlebar items using
   `ui.*` nodes and semantic theme tokens. Replace CSS/DOM with UI nodes; if
   CSS targets host internals, stop as a blocker.
+- If the legacy GUI read or drove the session timeline/scroll DOM, check the
+  host `Timeline` service (`Turns`, `ActiveMessage`, `ActiveMessageChanged`,
+  `Changed`, `ScrollToMessage`) before calling it a blocker. It is message
+  anchor only with header/anchor timing caveats; if Desktop 2.6 already provides
+  the behavior natively, remove the shim. See `references/2.5-to-2.6-mapping.md`.
+- Settings page layout: keep row descriptions short and put per-option
+  explanations in a separate `ui.col`/`ui.rich` block inside the same
+  `ui.settingsList` (or separate cards per group); do not use long
+  `ui.settingsRow` paragraphs or CSS alignment hacks.
 - Migrate Solid reactivity to plain state + `ctx.CreateSignal()`, `view.Memo`
   with complete versions, and `task.defer`/`task.spawn`/`task.delay` for async
   work. Render callbacks stay synchronous.
@@ -342,6 +368,10 @@ Read `references/validation.md`.
 - Do not start editing on the default branch or switch branches over a dirty
   tree. Run the branch preflight, reuse a genuinely dedicated topic branch or
   create a proposed branch only after explicit approval.
+- Do not recreate a DOM feature that OpenCode 2.6 now covers natively, and do
+  not treat an upstream issue closed as outdated by the Rune rewrite as a fix
+  to the old code. Confirm removal with the user and document removed settings
+  and non-migrated data.
 - `./gui-experimental` is an export key, not a folder name; the target must be
   named `plugin.toml`. The manifest folder can be `gui/` or another name.
 - The 2.6.3 GUI docs page/schema still says CommonJS `.js`, but the 2.6.3
@@ -412,8 +442,8 @@ Read `references/validation.md`.
 
 - `references/2.5-to-2.6-mapping.md` — package, API, UI node and service
   conversion tables.
-- `references/portability-and-blockers.md` — classification, blocker gate and
-  report template.
+- `references/portability-and-blockers.md` — native capability delta,
+  classification, blocker gate and report template.
 - `references/layout-and-shared-code.md` — manifest folder, shared pure code
   strategies, contract split and documentation rationale.
 - `references/settings-rpc-and-events.md` — server storage/RPC, GUI sync,
@@ -430,6 +460,8 @@ Read `references/validation.md`.
       created with explicit approval; no switch/stash over a dirty tree.
 - [ ] Audit run and portability gate clear (or blockers explicitly decided and
       recorded).
+- [ ] Native capability delta recorded: host-native features removed with user
+      approval, old settings values mapped, non-migrated data documented.
 - [ ] Shared pure logic has one source; Strategy A by default (not B without
       cause); shared folder rationale documented and purity guarded if
       applicable; optional `server/`/`tui/` layout phase proposed to user.

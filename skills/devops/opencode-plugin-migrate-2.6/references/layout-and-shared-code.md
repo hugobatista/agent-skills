@@ -174,6 +174,14 @@ the GUI docs page still says CommonJS; verify the target host first.
   or `process`.
 - Add a guard test or package check that rejects forbidden imports in the pure
   library.
+- Declarations/build interaction: when server/TUI code imports `gui/lib` TS,
+  `tsc` with `rootDir: "src"` cannot emit declarations for files outside that
+  root. Emit nested declarations (for example `dist/src` and `dist/gui/lib`)
+  and keep public `dist/index.d.ts`/`dist/rpc.d.ts` paths as re-export wrappers,
+  or adjust the declaration build; include nested declarations in
+  `check:package` and the tarball. Remember the host hashes every file in the
+  manifest folder, so shared-kernel edits (even server-only ones) change the
+  GUI trust hash; document that tradeoff.
 - If the target host is genuinely restricted to CommonJS `.js`, do not assume
   the same `.ts` files are importable by both server/TUI (the package may be
   `"type": "module"`); document the interop/format decision and verify it.
@@ -281,7 +289,9 @@ the plugin repository:
   confinement);
 - that the server and TUI import the same files as relative paths;
 - the purity rule for that folder and the check that enforces it;
-- which files are contract declarations and which are host bindings.
+- which files are contract declarations and which are host bindings;
+- that shared-kernel edits also change the manifest folder hash used by the
+  Desktop trust prompt.
 
 ## Optional layout reorganisation (later offer, do not force)
 

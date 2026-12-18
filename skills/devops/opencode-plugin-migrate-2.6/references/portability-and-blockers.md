@@ -3,6 +3,32 @@
 Run the audit before editing any source file. Classify every legacy GUI
 feature and stop if a blocker needs a product decision.
 
+## Native capability delta (before recreating a feature)
+
+OpenCode 2.6 is a Desktop rewrite: the old Electron/Web UI was replaced by the
+native Rune app. A legacy DOM/CSS feature may now be covered by the host itself,
+or its upstream issue may have been closed as outdated rather than fixed. Check
+this before treating a DOM/CSS feature as something to recreate.
+
+1. Inspect the target 2.6.x source, docs and upstream issues/PRs for native
+   equivalents. For example, Desktop 2.6 keeps and restores per-session scroll
+   positions and has settings such as "Scroll to bottom on submit".
+2. Compare feature by feature and classify each as **Keep**, **Adapt**, or
+   **Remove (native)**. Record which native setting replaces a removed option.
+3. Verify the native behavior on the target Desktop when possible. Do not
+   recreate a DOM shim that duplicates it.
+4. Confirm removals and behavior changes with the user before editing. Document
+   the breaking change, removed settings/UI, old enum values mapped to the
+   native/default option, and that data the new host no longer reads is not
+   migrated or deleted.
+5. Do not keep dead stores, prune UI or legacy persistence settings just to
+   preserve old data. Only migrate data the host still reads (for example server
+   settings through a sanitizer).
+
+A DOM/CSS blocker report is not the end of the discussion when the host now
+does the job: propose **Remove (native)** alongside redesign, move-to-server or
+defer options.
+
 ## Classification
 
 ### Portable directly
@@ -118,6 +144,9 @@ Blockers:
 Adaptations:
 - <kind> — count and main files
 
+Native coverage removals/adaptations:
+- <feature> — Remove (native) / Adapt / Keep; replacement native setting: ...
+
 Shared pure modules imported by GUI:
 - ...
 
@@ -145,4 +174,5 @@ the user.
 
 A blocker report is a valid outcome of the skill. Do not pretend that DOM
 scrolling, host layout hacks or `effect` schemas have a Psychoscript
-equivalent.
+equivalent. When OpenCode 2.6 now covers the behavior natively, removing the
+legacy feature with the user's approval is a valid migration outcome.

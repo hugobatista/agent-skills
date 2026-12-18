@@ -134,6 +134,70 @@ function lineOf(text, index) {
   for (let i = 0; i < index && i < text.length; i += 1) if (text.charCodeAt(i) === 10) line += 1
   return line
 }
+function stripScriptComments(text) {
+  let out = ""
+  let quote = ""
+  let escaped = false
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i]
+    const next = text[i + 1]
+    if (quote !== "") {
+      out += ch
+      if (escaped) escaped = false
+      else if (ch === "\\") escaped = true
+      else if (ch === quote) quote = ""
+      continue
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch
+      out += ch
+      continue
+    }
+    if (ch === "/" && next === "/") {
+      while (i < text.length && text[i] !== "\n") i += 1
+      out += "\n"
+      continue
+    }
+    if (ch === "/" && next === "*") {
+      i += 2
+      while (i < text.length && !(text[i] === "*" && text[i + 1] === "/")) i += 1
+      i += 1
+      continue
+    }
+    out += ch
+  }
+  return out
+}
+function resolveLocalModule(fromRel, spec) {
+  const clean = spec.split("?")[0]
+  if (!clean.startsWith(".")) return undefined
+  const base = toPosix(relative(root, resolve(root, dirname(fromRel), clean)))
+  if (base.startsWith("..")) return undefined
+  const candidates = [base, ...RESOLVE_EXTS.map((ext) => base + ext), ...RESOLVE_EXTS.map((ext) => `${base}/index${ext}`)]
+  for (const candidate of candidates) {
+    const full = join(root, candidate)
+    if (existsSync(full) && statSync(full).isFile()) return candidate
+  }
+  return undefined
+}
+function localImportClosure(entryRel) {
+  const seen = new Set()
+  const visit = (rel) => {
+    if (seen.has(rel)) return
+    seen.add(rel)
+    const text = readText(rel)
+    for (const spec of specifiersOf(text)) {
+      const local = resolveLocalModule(rel, spec)
+      if (local !== undefined) visit(local)
+    }
+  }
+  visit(entryRel)
+  return [...seen]
+}
+function hasVersionMethod(text) {
+  const code = stripScriptComments(text)
+  return /\bversion\s*:\s*(?:async\s*)?\(/.test(code) || /\bversion\s*:\s*\{\s*(?:input|output)/.test(code)
+}
 function stripJsonComments(text) {
   let out = ""
   let inString = false
@@ -517,9 +581,11 @@ const rpcFiles = sourceFiles.filter((rel) => /\bRpc\.define\s*\(/.test(readText(
 if (rpcFiles.length === 0) {
   warn("rpc.contract", "no Rpc.define contract found; verify the GUI/server communication path")
 } else {
-  const hasVersion = rpcFiles.some((rel) => /\bversion\s*:\s*(?:async\s*)?\(/.test(readText(rel)) || /\bversion\s*:\s*\{\s*(?:input|output)/.test(readText(rel)))
-  if (!hasVersion) warn("rpc.version", "no version RPC method detected; the GUI About surface should not hardcode the plugin version")
-  else pass("rpc.version", "version RPC method detected")
+  const versionContract = rpcFiles
+    .flatMap((rel) => localImportClosure(rel).map((file) => ({ file, text: readText(file) })))
+    .find(({ text }) => hasVersionMethod(text))
+  if (!versionContract) warn("rpc.version", "no version RPC method detected; the GUI About surface should not hardcode the plugin version")
+  else pass("rpc.version", `version RPC method detected (${versionContract.file})`)
 }
 
 // --- Output ----------------------------------------------------------------

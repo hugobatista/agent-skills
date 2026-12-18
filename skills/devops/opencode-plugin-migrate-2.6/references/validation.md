@@ -37,7 +37,8 @@ The verifier checks:
   TS/TSX;
 - the target contract/version is checked against features used (do not rely
   on dev-only contract 1.22 APIs on a 1.21/2.6.3 host);
-- RPC contracts exist and a version RPC is present (otherwise a warning).
+- RPC contracts exist and a version RPC is present (including in an imported
+  pure contract module; otherwise a warning).
 
 ## Typing and builds
 
@@ -79,6 +80,12 @@ Cover the migration-specific failure modes with unit tests or fixtures:
 - RPC/event wrappers: `{ output }`, `{ data: { output } }`, `{ data }` and raw
   bodies; error extraction order `json.message`/`json.error` -> `text` ->
   `HTTP <status>`.
+- native capability delta: removed native-covered settings/actions are absent
+  from the UI/schema, old stored enum values map to the native/default option,
+  and legacy data not read by the new host is documented as not migrated;
+- Timeline/anchor adaptations (when used): an assistant placement whose visible
+  anchor is the preceding prompt above the sticky header must not cancel the
+  hold or count as user scrolling; a later real anchor change must cancel it.
 
 ## Host and CI compatibility
 

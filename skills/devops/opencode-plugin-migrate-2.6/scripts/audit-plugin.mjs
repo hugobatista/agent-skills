@@ -125,6 +125,41 @@ function lineOf(text, index) {
   return line
 }
 
+function stripScriptComments(text) {
+  let out = ""
+  let quote = ""
+  let escaped = false
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i]
+    const next = text[i + 1]
+    if (quote !== "") {
+      out += ch
+      if (escaped) escaped = false
+      else if (ch === "\\") escaped = true
+      else if (ch === quote) quote = ""
+      continue
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch
+      out += ch
+      continue
+    }
+    if (ch === "/" && next === "/") {
+      while (i < text.length && text[i] !== "\n") i += 1
+      out += "\n"
+      continue
+    }
+    if (ch === "/" && next === "*") {
+      i += 2
+      while (i < text.length && !(text[i] === "*" && text[i + 1] === "/")) i += 1
+      i += 1
+      continue
+    }
+    out += ch
+  }
+  return out
+}
+
 function matchEvidence(rel, regex) {
   const text = textOf(rel)
   const out = []
@@ -210,6 +245,12 @@ for (const section of ["dependencies", "devDependencies", "peerDependencies", "o
 const scripts = pkg.scripts && typeof pkg.scripts === "object" ? pkg.scripts : {}
 const engines = pkg.engines && typeof pkg.engines === "object" ? pkg.engines : {}
 const pluginTomlFiles = [...fileSet].filter((file) => file === "plugin.toml" || file.endsWith("/plugin.toml"))
+const manifestDirs = pluginTomlFiles
+  .map((file) => (file === "plugin.toml" ? "" : file.slice(0, -"/plugin.toml".length)))
+  .filter((dir) => dir !== "")
+function inManifestDir(rel) {
+  return manifestDirs.some((dir) => rel === dir || rel.startsWith(`${dir}/`))
+}
 const existingPsychoscript = pluginTomlFiles.length > 0 && guiExport !== undefined && guiExport.endsWith("plugin.toml")
 
 // --- Legacy GUI detection -------------------------------------------------
@@ -218,7 +259,10 @@ const legacySeeds = new Set()
 for (const rel of sourceFiles) {
   const text = textOf(rel)
   if (text.includes("@opencode/plugin/gui")) legacySeeds.add(rel)
-  if (rel === "src/gui.tsx" || rel.startsWith("src/gui/") || rel === "gui.tsx" || rel.startsWith("gui/")) {
+  if (
+    !inManifestDir(rel) &&
+    (rel === "src/gui.tsx" || rel.startsWith("src/gui/") || rel === "gui.tsx" || rel.startsWith("gui/"))
+  ) {
     legacySeeds.add(rel)
   }
   if (/\b(usePlugin|createLatest|createKeyed|usePanel|MountedSession|SessionScreen)\b/.test(text)) legacySeeds.add(rel)
@@ -244,14 +288,19 @@ function collectGuiDeps(rel, seen) {
 const seenGui = new Set()
 for (const seed of legacySeeds) collectGuiDeps(seed, seenGui)
 for (const rel of files) {
-  if (rel.startsWith("src/gui/")) {
+  if (rel.startsWith("src/gui/") && !inManifestDir(rel)) {
     // Styles, assets and local helpers inside a legacy GUI folder belong to it.
     if (rel.endsWith(".css") || SCRIPT_EXTS.has(extname(rel)) || rel.match(/\/i18n\//)) legacyGuiGraph.add(rel)
   }
 }
 function looksLikeGuiOwned(rel) {
   if (rel.endsWith(".css")) return true
-  if (rel === "src/gui.tsx" || rel.startsWith("src/gui/") || rel === "gui.tsx" || rel.startsWith("gui/")) return true
+  if (
+    !inManifestDir(rel) &&
+    (rel === "src/gui.tsx" || rel.startsWith("src/gui/") || rel === "gui.tsx" || rel.startsWith("gui/"))
+  ) {
+    return true
+  }
   if (!SCRIPT_EXTS.has(extname(rel))) return false
   const text = textOf(rel)
   return (
@@ -409,7 +458,27 @@ for (const { rel, text } of allSourceText) {
   if (/ctx\.storage\b/.test(text)) storageUses.push(rel)
 }
 const hasSettingsRpc = rpcIds.some((id) => /settings/i.test(id)) || storageUses.length > 0
-const hasVersionRpc = rpcIds.some((id) => /version/i.test(id)) || allSourceText.some(({ text }) => /\bversion\s*:\s*(?:async\s*)?\(/.test(text) && /Rpc\.define/.test(text))
+function localImportClosure(entryRel) {
+  const seen = new Set()
+  const visit = (rel) => {
+    if (seen.has(rel)) return
+    seen.add(rel)
+    for (const spec of specifiersOf(textOf(rel))) {
+      const local = resolveLocal(rel, spec)
+      if (local !== undefined) visit(local)
+    }
+  }
+  visit(entryRel)
+  return [...seen]
+}
+function hasVersionMethod(text) {
+  const code = stripScriptComments(text)
+  return /\bversion\s*:\s*(?:async\s*)?\(/.test(code) || /\bversion\s*:\s*\{\s*(?:input|output)/.test(code)
+}
+const rpcSourceFiles = [...new Set(rpcDefinitions.map((item) => item.file))]
+const hasVersionRpc =
+  rpcIds.some((id) => /version/i.test(id)) ||
+  rpcSourceFiles.some((rel) => localImportClosure(rel).some((file) => hasVersionMethod(textOf(file))))
 const versionFiles = sourceFiles.filter((rel) => /from\s+["']\.\.?\/package\.json["']/.test(textOf(rel)))
 const debugFiles = sourceFiles.filter((rel) => /debug/i.test(rel) || /\bdebug\b/.test(textOf(rel)))
 
@@ -444,6 +513,7 @@ const report = {
   },
   parts,
   existingPsychoscript,
+  migrated: existingPsychoscript && !legacyDetected,
   legacyDetected,
   legacy: {
     sdkDependencies: legacyDeps,
@@ -480,7 +550,8 @@ if (asJson) {
   out.push(`engines.opencode: ${engines.opencode ?? "(none)"}`)
   out.push(`Parts: ${Object.entries(parts).map(([key, value]) => `${key}=${value ?? "—"}`).join(" · ")}`)
   out.push(`Legacy Desktop GUI detected: ${legacyDetected ? "yes" : "no"}`)
-  if (existingPsychoscript) out.push("Psychoscript plugin.toml already present — check for partial migration.")
+  if (existingPsychoscript && legacyDetected) out.push("Psychoscript plugin.toml present alongside legacy GUI artifacts — check for partial migration.")
+  else if (existingPsychoscript) out.push("Psychoscript plugin.toml present — already migrated; no legacy Desktop GUI detected.")
   out.push("")
   if (legacyDetected) {
     out.push("Legacy GUI evidence")
@@ -536,7 +607,9 @@ if (asJson) {
   out.push(
     blockerList.length > 0
       ? "Next step: stop and review the blockers with the user before changing code."
-      : "Next step: define the GUI layout and shared-code strategy, then migrate.",
+      : existingPsychoscript && !legacyDetected
+        ? "Next step: already migrated; run verify-migration.mjs and keep the plugin checks green."
+        : "Next step: define the GUI layout and shared-code strategy, then migrate.",
   )
   console.log(out.join("\n"))
 }

@@ -60,6 +60,13 @@ contract data lives where the GUI can import it, and host-bound
 - Provide `get`, `set` (partial patch), `reset` (removes the stored key) and a
   read-only `version` method that returns the plugin version from
   `package.json` (never hardcode it in the GUI).
+- If `set` sends a full settings object, mark every field `required` in the
+  closed schema, or merge a partial payload into `current` before sanitising.
+  Sanitising a partial object with defaults silently resets omitted fields.
+- Serialize `set`/`reset` mutations. Write `ctx.storage` before updating the
+  in-memory `current` value and emitting `updated`; if storage fails, leave the
+  previous state and emit nothing. Log the committed settings value rather than
+  a shared mutable variable. `get` can await pending mutations.
 - Emit `updated` after every write/reset with the canonical envelope so every
   open TUI/Desktop window follows.
 - Validate server policy separately if some actions are environment-gated
@@ -118,11 +125,17 @@ Psychoscript cannot use the legacy `@opencode/client` settings sync. Implement
 a small sync helper inside the GUI folder:
 
 1. Call `get` with `Server.RpcAsync(id, "get", {})` and unwrap the response as
-   described above.
-2. Subscribe with `Server.OnEvent("rpc.<id>.updated")` (this is the full event
-   name; a partial `"rpc.<id>"` prefix is less explicit and should not be used
-   when the event name is known). Ignore events whose `event.serverId` is not
-   the active server.
+   described above. Disable editing/actions until the first successful load and
+   ignore `save`/`reset` before `loaded`, so defaults cannot overwrite unloaded
+   server fields. Mark loaded on the first authoritative refresh, event, save
+   or reset and start dependent controllers then.
+2. Subscribe with `Server.OnEvent("rpc.<id>.updated")` (the full event name; a
+   partial `"rpc.<id>"` prefix is less explicit and should not be used when the
+   event name is known). Ignore events whose `event.serverId` is not the active
+   server. When tracking multiple servers or reconnecting, prefer one
+   subscription with `{ server: "*" }` filtered by `event.serverId` instead of
+   calling `Server.OnEvent` again on every reconnect/switch, which can
+   accumulate host signal registrations.
 3. Update local state first (optimistic update), then debounce `set` patches;
    merge queued patches before sending.
 4. While a save is pending or in flight, ignore incoming `updated` events; if an
@@ -149,6 +162,16 @@ a small sync helper inside the GUI folder:
     and drop completions from an old server. Reset shared loading/busy flags on
     switch so the page cannot remain disabled.
 12. Call `changed.Fire()` after every state mutation read by a `view.Memo`.
+13. Compare an incoming event with local state before checking pending state:
+    a matching own echo must be ignored without marking a skipped event or
+    triggering an extra refresh. Only a differing external event while a save
+    is pending sets the pending-refresh flag.
+14. Serialize client `set` and `reset` operations and guard late responses.
+    `reset()` must return a real success/result used for its toast; a rollback
+    refresh that clears the displayed error must not turn a failed reset into
+    success. Preserve edits queued during a reset and flush them after it.
+15. Guard version/status/action refreshes with a request sequence id in addition
+    to the server epoch so an older failure cannot clear a newer value.
 
 ## Capabilities and trust
 
@@ -202,6 +225,9 @@ The common GUI checks are:
 
 - `Server.OnEvent(prefix)` fires for every event type starting with `prefix`.
   RPC events are `rpc.<rpcId>.<eventName>`; subscribe to the specific prefix.
+  Subscribe once with `{ server: "*" }` and filter `event.serverId` when the
+  plugin follows multiple servers; avoid re-calling `OnEvent` on every
+  reconnect/server switch.
 - `Server.Resource(path, version, items?, options?)` is a cached GET read that
   is safe inside render. Include its `generation` in the surrounding memo
   version.
