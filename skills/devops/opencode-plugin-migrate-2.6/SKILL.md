@@ -353,9 +353,13 @@ Read `references/validation.md`.
 - `Store.global(Schema, ...)` is Effect-based legacy; Psychoscript stores plain
   JSON via `Store.Value` + `[[stores]]`.
 - `view.Memo` versions must include every state read by the render
-  (`changed.Version()`, session/id, locale, theme, width, settings/debug).
-- `ui.field` requires `ctx.CreateEditor`; guard echo when setting text from
-  server updates.
+  (`changed.Version()`, session/id, locale, theme, width, settings/debug), and
+  `editor.Version()` for every `ctx.CreateEditor` field.
+- `ui.field` requires `ctx.CreateEditor`; include `editor.Version()` in the
+  memo version (or the field may not focus/accept typing), listen to
+  `editor.Changed`, and guard echo when setting text from server updates. Give
+  fields inside `settingsRow` a numeric `w`, not `w="full"`, which can collapse
+  the shrink-wrapped control to its padding.
 - `Server.RpcAsync` and mutating requests need `server-write`; declare only
   capabilities actually used.
 - A capability declared in `plugin.toml` without README documentation is

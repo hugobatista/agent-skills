@@ -164,7 +164,7 @@ export default plugin.defineWindow((ctx) => {
     void save({ ...settings, label: text });
   });
 
-  Server.OnEvent(`rpc.${settingsContract.id}`).Connect(() => {
+  Server.OnEvent(`rpc.${settingsContract.id}.updated`).Connect(() => {
     void refresh();
   });
 
@@ -175,6 +175,7 @@ export default plugin.defineWindow((ctx) => {
   const memoVersion = () =>
     [
       changed.Version(),
+      editor.Version(),
       settings.enabled,
       settings.label,
       settings.debug,

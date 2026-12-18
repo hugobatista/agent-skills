@@ -119,7 +119,10 @@ skills listed at the end.
     read cached data there and start async work with `task.defer`/`task.spawn`.
   - Every `view.Memo` version must include everything the render reads:
     `changed.Version()`, session id/version, locale, theme, pane width and any
-    settings/debug state. Update state first, then call `changed.Fire()`.
+    settings/debug state. For `ctx.CreateEditor` fields, also include
+    `editor.Version()` so focus, selection and typing redraw; memoizing a field
+    without it can leave it unfocusable (typing does not reach it). Update
+    state first, then call `changed.Fire()`.
   - Use `Server.Resource(path, version, items?, options?)` for cached GET
     reads inside render; use `Server.RequestAsync`/`Server.RpcAsync` from
     event handlers. `RpcAsync` returns `{ ok, status, json, error }`; unwrap
@@ -594,11 +597,15 @@ Use `draft-release` for the process. Plugin-specific checks:
   in `plugin.toml`; `Store.global`/Effect schemas are legacy only.
 - If server/TUI import `gui/lib`, keep declaration paths and package `types`
   exports aligned and keep the folder pure (relative imports only).
-- `view.Memo` must include the changed state (and `changed.Version()`); call
+- `view.Memo` must include the changed state (and `changed.Version()`), plus
+  `editor.Version()` for every `ctx.CreateEditor` field in the render; call
   `changed.Fire()` after updating state or the Desktop page will not redraw.
 - `ui.field` needs an `Editor` from `ctx.CreateEditor`; listen to
-  `editor.Changed` and guard against echoing the loaded value. `ui.switch`
-  `onChange` gives the new state in `event.checked`.
+  `editor.Changed`, include `editor.Version()` in the memo version (otherwise
+  clicks/typing can fail to focus the field), and guard against echoing the
+  loaded value. Give fields inside `ui.settingsRow` a numeric `w`; `w="full"`
+  inside the shrink-wrapped control column can collapse the field to its
+  padding. `ui.switch` `onChange` gives the new state in `event.checked`.
 - Missing `jsx-dev-runtime` → add `@opentui/solid/bun-plugin` to the TUI build.
 - `ERR_PACKAGE_PATH_NOT_EXPORTED` → add the missing subpath to `exports`.
 - `bun add` rewrites the lockfile → use `--no-save` for CI overlays.

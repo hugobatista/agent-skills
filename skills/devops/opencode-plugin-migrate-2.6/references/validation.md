@@ -98,6 +98,10 @@ Install the matching `@opencode/plugin`/`@opencode/theme` SDK in CI with
   - header badge/tooltips or slots (if any);
   - panels/tabs, menus, commands and keybindings;
   - settings page load/save/reset, shared with TUI in both directions;
+  - click every text field, type/edit and confirm focus, caret and validation
+    work (`ui.field` needs `ctx.CreateEditor` with `editor.Version()` in the
+    containing memo version; `w="full"` inside a settings row can collapse the
+    field);
   - debug log path/size/copy/reveal/clear (if present);
   - About version row matches `package.json`;
   - locales and icons render;

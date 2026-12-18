@@ -75,7 +75,9 @@ a small sync helper inside the GUI folder:
 
 1. Call `get` with `Server.RpcAsync(id, "get", {})` and unwrap the response
    (`res.json.output`, or `res.json.data.output` depending on host response).
-2. Subscribe with `Server.OnEvent("rpc.<id>")` or the specific event prefix.
+2. Subscribe with `Server.OnEvent("rpc.<id>.updated")` (this is the full event
+   name; a partial `"rpc.<id>"` prefix is less explicit and should not be used
+   when the event name is known).
 3. Update local state first (optimistic update), then debounce `set` patches;
    merge queued patches before sending.
 4. While a save is pending or in flight, ignore incoming `updated` events; if an
