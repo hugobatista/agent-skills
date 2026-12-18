@@ -301,7 +301,7 @@ function add(list, kind, evidence) {
 }
 
 const DOM_API = /(?:\bdocument\.(?:querySelector(?:All)?|getElementById|createElement|body|documentElement|addEventListener|fonts)\b|\bwindow\.(?:location|history|addEventListener|dispatchEvent|setTimeout|clearTimeout|setInterval|clearInterval|requestAnimationFrame|innerWidth|innerHeight|getComputedStyle|matchMedia)\b|\b(?:HTMLElement|MutationObserver|ResizeObserver|IntersectionObserver|CSSStyleSheet|PopStateEvent|WheelEvent|KeyboardEvent|MouseEvent)\b|\b(?:querySelector(?:All)?|getElementById)\s*\(|\bhistory\.(?:pushState|replaceState|back|forward)\b|\brequestAnimationFrame\s*\(|\bgetComputedStyle\s*\()/g
-const DOM_MARKUP = /<(div|span|pre|button|input|select|textarea|label|img|a|ul|ol|li|p|section|article|header|footer|main|nav|table|thead|tbody|tr|td|th|svg|canvas|iframe|style)\b/g
+const DOM_MARKUP = /<(div|span|pre|input|textarea|label|img|a|ul|ol|li|p|section|article|header|footer|main|nav|table|thead|tbody|tr|td|th|svg|canvas|iframe|style)\b/g
 const HOST_CSS_SELECTOR = /(?:\[data-component\s*=\s*["'](?:settings-row|settings-list|settings-section|settings-page|select-v2|tab|titlebar|session-[^"']*|tooltip|button|input|dialog)[^"']*["']|\[data-slot\s*=\s*["'](?:settings-row[^"']*|session-[^"']*|titlebar[^"']*|app-[^"']*)[^"']*["']|:has\s*\()/g
 
 for (const rel of guiScripts) {
