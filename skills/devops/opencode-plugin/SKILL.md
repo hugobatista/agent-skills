@@ -62,6 +62,14 @@ skills listed at the end.
    `dist/tui.js`, declarations) that `exports` or the build depend on. Never
    delete `dist/` wholesale unless the plugin has no exports/build depending on
    it. Do not reorganise the existing tree without user approval.
+9. Document capabilities and upgrades. The plugin README must list every
+   capability declared in `gui/plugin.toml`, what it grants, why the plugin
+   needs it, the Desktop trust prompt/hash re-approval behaviour and how to
+   disable the plugin. It must also note that OpenCode's background service
+   caches `package.json` entrypoints: after changing `exports`/the GUI target
+   (or upgrading a package whose exports changed), restart the service
+   (`opencode service restart` or stop/start the service/app), not only the
+   Desktop window; stale logs show the old target.
 
 ## Runtime model
 
@@ -101,6 +109,11 @@ skills listed at the end.
   `Server.PairAsync` or a mutating `Server.RequestAsync`; Desktop asks for
   trust for each declared capability. List every `Store.Value`/
   `Store.SessionValue` name under `[[stores]]`.
+- Document every declared capability in the plugin README: what it allows, why
+  it is required (for example `server-write` for the settings/debug RPCs), the
+  Desktop trust prompt and SHA-256 hash re-approval when GUI files change, and
+  how to disable the plugin in Settings → Extensions → Plugins. Never declare
+  an unused capability.
 - Desktop Psychoscript rules that affect every GUI:
   - Render callbacks (`render`, `label`, `show`, `match`) are synchronous;
     read cached data there and start async work with `task.defer`/`task.spawn`.
@@ -470,6 +483,11 @@ Use `draft-release` for the process. Plugin-specific checks:
 - `prepublishOnly` runs typecheck, build and tests (plus `check:package` for
   a UI plugin).
 - Publish with npm trusted publishing (OIDC) and `--provenance`.
+- README documents every requested capability/trust prompt (what it grants,
+  why, hash re-approval, how to disable) and the background-service
+  cache/restart caveat for `package.json` `exports`/GUI target changes
+  (`opencode service restart`, not only restarting Desktop; stale-target log
+  symptoms).
 - For a UI plugin, publish the built `dist/` outputs (the template emits
   `dist/server/*.js`, `dist/tui/*.js` and declarations), `gui/plugin.toml`,
   `gui/init.tsx`, `gui/tsconfig.json` and `gui/lib/*` together. Do not publish
@@ -506,7 +524,13 @@ Use `draft-release` for the process. Plugin-specific checks:
 - For a single-file personal server hook, a `.ts` file in
   `~/.config/opencode/plugins/` is auto-discovered; a UI plugin needs its
   package folder with `gui/plugin.toml`.
-- Restart or reload after changing the plugin or config.
+- Restart or reload after changing the plugin or config. OpenCode's background
+  service caches package entrypoints from `package.json` at startup: after
+  changing `exports`/the GUI target or installing a release that changed them,
+  restart the service (`opencode service restart` or stop/start the
+  service/app), not only the Desktop window. Stale logs show
+  `Unsupported ./gui-experimental target` / `ignoring invalid
+  ./gui-experimental export` pointing at the old bundle.
 - Test both TUI and Desktop when the plugin has UI: open the TUI command and the
   Desktop Settings page, change a value in one, verify the other.
 
@@ -525,6 +549,17 @@ Use `draft-release` for the process. Plugin-specific checks:
   refresh with `Server.OnEvent`.
 - `Server.RpcAsync` without `capabilities = ["server-write"]` in `plugin.toml`
   fails (contract 1.20+); Desktop also asks the user to trust the capability.
+- A declared capability missing from the README is incomplete documentation:
+  the trust prompt asks for each capability and users must know what it grants,
+  why it is needed, that approval is tied to the GUI folder hash and how to
+  disable it.
+- A running 2.6 background service caches package entrypoints from
+  `package.json`; after `exports`/GUI target changes (or upgrading a package
+  whose exports changed) it keeps resolving the old target until the service
+  restarts (`opencode service restart` or stop/start the service/app).
+  Restarting only the Desktop window keeps the stale path; logs show the old
+  bundle path in `Unsupported ./gui-experimental target` / `ignoring invalid
+  ./gui-experimental export`.
 - `gui/plugin.toml` changes: keep `id` matching the server plugin id, `version`
   matching `package.json`, and `contract` equal to the host contract resolved by
   the scaffold.
@@ -596,6 +631,11 @@ Use `draft-release` for the process. Plugin-specific checks:
       `capabilities` matching actual RPC/request use and `[[stores]]` for any
       Store values; `./gui-experimental` points at it (folder name is
       configurable; the file is `plugin.toml`); `files` includes the folder.
+- [ ] README documents every requested capability/trust prompt (what it
+      grants, why, hash re-approval, how to disable) and the background-service
+      cache/restart caveat for `package.json` `exports`/GUI target changes
+      (`opencode service restart`, not only Desktop restart; stale target log
+      symptoms).
 - [ ] `gui/init.tsx` is zero-build Psychoscript (no `@opencode/plugin/gui`,
       Vite, Solid, `effect`, DOM/CSS, npm imports, `@opencode/client` or
       `@opencode/plugin/rpc`), uses `Server.RpcAsync` + `Server.OnEvent`

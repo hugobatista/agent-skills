@@ -100,12 +100,24 @@ test/fixture for the payload.
   calls `Server.RpcAsync`, `Server.PairAsync`, or a mutating
   `Server.RequestAsync` request (non-GET).
 - Declare only capabilities the plugin actually uses.
-- The Desktop asks the user to enable the plugin and displays the folder
-  provenance and requested capabilities; explain why `server-write` is needed
-  in the README/release notes.
+- The Desktop asks the user to enable the plugin and displays the manifest
+  folder provenance and every requested capability; the approval is tied to the
+  SHA-256 hash of the manifest folder's files, so editing GUI files asks again.
+- Document every capability from `plugin.toml` in the plugin README (not only
+  release notes): the exact list, what each grants, why the plugin needs it
+  (for example `server-write` is required for `Server.RpcAsync` calls to the
+  settings/debug RPCs and mutating requests), the trust prompt/hash re-approval
+  behaviour and how to disable or remove the plugin in Settings → Extensions →
+  Plugins.
 - The Desktop GUI loads from the local sidecar only. A plugin installed only
   on a remote server still provides server/TUI parts but has no Desktop GUI on
   that remote session; document this limitation.
+- Upgrading a package that changes `package.json` `exports` (notably legacy
+  `dist/gui-experimental.cjs` → `gui/plugin.toml`) requires restarting the
+  OpenCode background service (`opencode service restart` or stop/start the
+  service/app); the running service caches package entrypoints and a Desktop
+  window restart alone does not re-resolve them. Document this in the README
+  upgrade note with the stale-target log symptoms.
 
 ## Version display
 

@@ -83,6 +83,15 @@ Install the matching `@opencode/plugin`/`@opencode/theme` SDK in CI with
   install and `opencode plugin list`; `opencode-desktop --plugin-dir <folder>`
   (with `--plugin-hot` while editing) loads the GUI folder directly for
   development.
+- When validating against an already-running 2.6 host after the migration
+  changed `package.json` `exports` or the GUI target, restart the background
+  service (`opencode service restart`, or stop/start the service/app) before
+  judging GUI visibility. The service caches package entrypoints from startup;
+  restarting only the Desktop window leaves stale targets such as
+  `.../dist/gui-experimental.cjs` in memory. The logs show
+  `ignoring invalid ./gui-experimental export` or
+  `Unsupported ./gui-experimental target: .../dist/gui-experimental.cjs`. A
+  fresh service process is the reliable check.
 - Confirm the plugin resolves through the host (`@opencode/plugin/host`
   `resolve` or the Desktop plugin inspector) to the `plugin.toml` manifest.
 - In Desktop, approve the trust prompt, open a session with the GUI and verify:
@@ -106,6 +115,19 @@ was not tested.
 - Compatibility table: last legacy release for OpenCode `<2.6` with the exact
   install pin (`<package>@<version>`); migrated line requires OpenCode `>=2.6`.
 - Release notes: state the breaking GUI change and the requirement change.
+- README permissions/trust: document every capability declared in
+  `plugin.toml` (`capabilities = [...]`): what it grants, why the plugin needs
+  it (for example `server-write` for `Server.RpcAsync` settings/debug RPCs and
+  mutating requests), that the Desktop trust prompt lists folder provenance and
+  asks again when the GUI folder's file hash changes, and how to disable or
+  remove the plugin. List only capabilities actually used.
+- README update/upgrade note: OpenCode's background service caches
+  `package.json` entrypoints at startup. After installing/updating a package
+  whose `exports` or GUI target changed (especially 2.5 legacy CJS →
+  `plugin.toml`), restart the service (`opencode service restart` or stop/start
+  the service/app), not only the Desktop window. Document the stale-cache log
+  symptoms (`Unsupported ./gui-experimental target` /
+  `ignoring invalid ./gui-experimental export` pointing at the old bundle).
 - `docs/desktop.md` (or equivalent): Psychoscript zero-build GUI, trust prompt
   and capabilities, local-sidecar-only loading, remote server behaviour,
   differences from the legacy GUI/visual layout.

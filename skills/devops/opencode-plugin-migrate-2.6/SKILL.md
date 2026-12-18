@@ -78,7 +78,13 @@ cross-platform Node ESM and never modify the plugin repository.
    has no exports/build depending on it.
 9. **Verify and document.** Run the verification script, typechecks, tests,
    build and package checks; update requirements, compatibility pin, release
-   notes and docs. Never publish or tag without explicit authorization.
+   notes and docs. Document every capability requested in `plugin.toml` and the
+   Desktop trust prompt in the plugin README (what it grants, why it is needed,
+   hash re-approval and how to disable). Document that OpenCode's background
+   service caches `package.json` entrypoints: after changing `exports` or
+   upgrading from a legacy GUI, restart the service (`opencode service restart`
+   or stop/start the service/app), not only the Desktop window. Never publish
+   or tag without explicit authorization.
 
 ## Workflow
 
@@ -274,6 +280,11 @@ Read `references/2.5-to-2.6-mapping.md` and
 - If a debug log exists, keep/add a debug RPC (`info`, `write`, `clear`) and a
   GUI Debug section with path/size, copy, reveal and clear.
 - Declare `server-write` only when the GUI uses RPC or mutating requests.
+- Document every capability requested in `gui/plugin.toml` in the plugin
+  README: what it allows, why the plugin needs it (for example `server-write`
+  for settings/debug RPCs), that the Desktop trust prompt shows the manifest
+  folder provenance and asks again when its files change, and how to disable
+  the plugin in Settings → Extensions → Plugins.
 - Document that the Desktop GUI loads from the local sidecar only; the
   server/TUI parts still work with remote servers.
 
@@ -297,7 +308,16 @@ Read `references/validation.md`.
   and trust-prompt checks).
 - Update README requirements, compatibility table with the frozen `<2.6`
   release pin, release notes stating the breaking GUI change, install/dev docs,
-  internals (shared kernel rationale), CONTRIBUTING and screenshots.
+  permissions/trust (every requested capability, why, hash re-approval and how
+  to disable), background-service cache/restart note, internals (shared kernel
+  rationale), CONTRIBUTING and screenshots.
+- The README upgrade note must say that OpenCode's background service caches
+  package entrypoints from `package.json` at startup: after installing a
+  release that changes `exports`/the GUI target (notably 2.5 CJS →
+  `plugin.toml`), restart the service (`opencode service restart` or stop/start
+  the service/app), not only the Desktop window. Mention the stale-cache log
+  symptoms (`Unsupported ./gui-experimental target` /
+  `ignoring invalid ./gui-experimental export` pointing at the old bundle).
 - Bump both `package.json` and `plugin.toml` versions together; prepare a draft
   release and wait for explicit approval before publishing.
 
@@ -338,6 +358,16 @@ Read `references/validation.md`.
   server updates.
 - `Server.RpcAsync` and mutating requests need `server-write`; declare only
   capabilities actually used.
+- A capability declared in `plugin.toml` without README documentation is
+  incomplete: the Desktop trust prompt asks for each declared capability, and
+  users must be able to read what it grants, why it is needed, that approval is
+  tied to the GUI folder hash and how to disable it.
+- A running 2.6 background service caches package entrypoints from
+  `package.json`; after `exports`/GUI target changes it keeps resolving the old
+  `./gui-experimental` target until the service restarts (`opencode service
+  restart` or stop/start the service/app). Restarting only the Desktop window
+  keeps the stale path; logs show `ignoring invalid ./gui-experimental export`
+  or `Unsupported ./gui-experimental target` for the old file.
 - Avoid a catch-all rewrite of custom build scripts; extra assets and generated
   outputs must survive the migration and tarball checks.
 - The Desktop GUI only loads from the local sidecar; do not promise it on
@@ -383,6 +413,11 @@ Read `references/validation.md`.
       check-package and check-tarball pass.
 - [ ] Validated against an OpenCode 2.6.x host; Desktop trust prompt and GUI
       checked; remote sidecar behaviour documented.
+- [ ] README documents every requested capability/trust prompt (what it
+      grants, why, hash re-approval, how to disable).
+- [ ] README documents the background-service cache/restart caveat for
+      `package.json` `exports`/GUI target changes (`opencode service restart`,
+      not only restarting Desktop; stale legacy target log symptoms).
 - [ ] Requirements, compatibility pin for the frozen legacy release, release
       notes, internals/CONTRIBUTING and screenshots updated.
 - [ ] `package.json` and `plugin.toml` versions synced; draft release prepared
