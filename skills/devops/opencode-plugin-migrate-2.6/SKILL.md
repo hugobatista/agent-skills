@@ -228,8 +228,13 @@ the baseline tree before asking anything.
 - Choose the entry/module format against the target host: use `init.tsx` (or
   `init.ts`) for zero-build TS/TSX when supported; use `init.js` CommonJS only
   when the target truly requires it (`.js`/`.jsx` are CommonJS-only and host
-  only keeps `.js`/`.jsx` siblings for a JS entry). Pin `contract` to the
-  target host (2.6.3 is 1.21); do not use dev-only contract 1.22 APIs.
+  only keeps `.js`/`.jsx` siblings for a JS entry). For a `.ts`/`.tsx` entry,
+  assign the half with `module.exports = plugin.defineWindow(...)` and avoid
+  top-level ESM `export`: the 2.6.3 host reads `__half` directly on
+  `module.exports`, so `export default` lowers to `exports.default` and fails
+  startup. Other modules in the manifest folder may use ESM `import`/`export`.
+  Pin `contract` to the target host (2.6.3 is 1.21); do not use dev-only
+  contract 1.22 APIs.
 - Update `check-package.ts`, `check-tarball.ts` and CI paths for the new layout;
   set the minimum host job to 2.6.0 (or the chosen minimum) and keep the latest
   stable host job. Preserve host Bun/SDK resolution and lockfile freezing.
@@ -274,7 +279,11 @@ Read `references/2.5-to-2.6-mapping.md` and
 - Ensure settings live in `ctx.storage` and are exposed over RPC with
   `get`/`set`/`reset` and an `updated` event; ensure the GUI reimplemented its
   settings sync with `Server.RpcAsync`/`Server.OnEvent` (debounce, optimistic
-  update, echo guard, pending refresh, reconnect, per-server isolation).
+  update, echo guard, pending refresh, reconnect, per-server isolation). On a
+  server switch, cancel pending timers, discard in-flight saves/resets and
+  refreshes from the old epoch, and filter event payloads by `event.serverId`.
+  Guard async actions (start/stop, reset, diagnostics, debug info/clear,
+  version/status) with the server generation and reset busy flags on switch.
 - Add a `version` RPC method if absent; the GUI About row must read it, not
   import `package.json`.
 - If a debug log exists, keep/add a debug RPC (`info`, `write`, `clear`) and a
@@ -305,7 +314,14 @@ Read `references/validation.md`.
   checks (`check:platform`, `bench`, `demo`, `screenshots`).
 - Validate with an OpenCode 2.6.x host (`opencode plugin check`, local
   `--plugin-dir <manifest-dir> --plugin-hot`, and the Desktop app for visual
-  and trust-prompt checks).
+  and trust-prompt checks). For a headless registration check, run
+  `opencode --plugin-dir <manifest-dir> --plugin-index` with isolated
+  `HOME`/`XDG_*` directories and confirm the log lists the plugin, commands and
+  settings entries without errors. Check `/api/plugin` and `/api/plugin/gui`
+  on a temporary server on a free port; include `location[directory]` when
+  calling plugin RPCs directly.
+- Add regression tests for the entry export guard, settings sync/server-switch
+  races and RPC/event envelope unwrapping (see `references/validation.md`).
 - Update README requirements, compatibility table with the frozen `<2.6`
   release pin, release notes stating the breaking GUI change, install/dev docs,
   permissions/trust (every requested capability, why, hash re-approval and how
@@ -332,7 +348,10 @@ Read `references/validation.md`.
   runtime and scaffolder also accept zero-build `.ts`/`.tsx`. Verify the
   target host; do not recommend Strategy B or convert shared TS to CommonJS
   based only on the outdated docs. `.js`/`.jsx` are CommonJS-only; `.ts`/`.tsx`
-  may use ESM or CommonJS. A JS entry only loads JS/JSX siblings.
+  local modules may use ESM, but the entry must expose the half through
+  `module.exports = plugin.defineWindow(...)` (no top-level ES `export`): the
+  host reads `__half` on `module.exports` and `export default` becomes
+  `exports.default`. A JS entry only loads JS/JSX siblings.
 - No single `./gui-experimental` target supports both 2.5 and 2.6 GUI; freeze
   the last legacy release for `<2.6`, require `>=2.6` for the migrated line,
   and do not use conditional exports/bridges or dev-only 1.22 APIs on 2.6.3.
@@ -362,6 +381,18 @@ Read `references/validation.md`.
   the shrink-wrapped control to its padding.
 - `Server.RpcAsync` and mutating requests need `server-write`; declare only
   capabilities actually used.
+- `Server.RpcAsync` returns an HTTP-like response (`ok`, `status`, `json`,
+  `text`, `error`), not the raw RPC output. Unwrap `{ output }`,
+  `{ data: { output } }`, `{ data }` or the body, and prefer `json.message`/
+  `json.error` over `text`/`HTTP <status>` for errors. `Server.OnEvent`
+  payloads can be nested under `data`/`output`; filter by `event.serverId` and
+  peel wrapper keys without dropping domain fields.
+- Settings sync races: a failed save must not force-reload over a newer local
+  edit in debounce, a stale refresh must not overwrite a newer save, and a
+  server switch must cancel timers and discard in-flight operations from the
+  old epoch. Keep pending counters per epoch so an old server does not block
+  the new one; reset busy flags and apply the same generation guard to every
+  async action.
 - A capability declared in `plugin.toml` without README documentation is
   incomplete: the Desktop trust prompt asks for each declared capability, and
   users must be able to read what it grants, why it is needed, that approval is
@@ -408,15 +439,18 @@ Read `references/validation.md`.
       `files` includes the GUI folder; no Vite/CJS/Solid GUI artifacts remain.
 - [ ] `plugin.toml`: id, synced version, valid contract, entry, capabilities,
       `[[stores]]`; entry format matches the target host rules (`.js` CJS vs
-      `.ts`/`.tsx` zero-build) and no dev-only APIs beyond the target contract.
+      `.ts`/`.tsx` zero-build), the entry assigns `module.exports` with no
+      top-level ESM export, and no dev-only APIs beyond the target contract.
 - [ ] GUI folder self-contained: no CSS/DOM, no forbidden imports, valid
       locales/icons and `tsconfig.json` extending the host GUI tsconfig.
 - [ ] UI surfaces migrated (settings, panels/slots/badges/menus as present);
       shared settings round-trip with TUI; debug/version present.
 - [ ] `verify-migration.mjs`, typecheck (root + GUI), build, tests,
-      check-package and check-tarball pass.
+      check-package and check-tarball pass; regression tests cover entry export,
+      settings sync/server-switch races and RPC/event unwrapping.
 - [ ] Validated against an OpenCode 2.6.x host; Desktop trust prompt and GUI
-      checked; remote sidecar behaviour documented.
+      checked (or headless `--plugin-index` plus API/RPC checks when visual
+      validation is unavailable); remote sidecar behaviour documented.
 - [ ] README documents every requested capability/trust prompt (what it
       grants, why, hash re-approval, how to disable).
 - [ ] README documents the background-service cache/restart caveat for

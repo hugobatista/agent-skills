@@ -68,33 +68,87 @@ contract data lives where the GUI can import it, and host-bound
   `write`, `clear`) and surface it in the GUI Debug section. Never log prompt
   content, credentials or request bodies.
 
+## RPC responses and event payloads
+
+`Server.RpcAsync` resolves to an HTTP-like response, not directly to the RPC
+output. Check the success flag and unwrap the body, accepting the shapes the
+host can return:
+
+```ts
+type RpcResponse = {
+  ok?: unknown
+  status?: unknown
+  json?: unknown
+  text?: unknown
+  error?: unknown
+}
+
+function unwrapRpcOutput(json: unknown): unknown {
+  if (json === null || typeof json !== "object") return json
+  const record = json as Record<string, unknown>
+  if ("data" in record) {
+    const data = record.data
+    if (data !== null && typeof data === "object" && "output" in data) {
+      return (data as Record<string, unknown>).output
+    }
+    if ("output" in record) return record.output
+    return data
+  }
+  if ("output" in record) return record.output
+  return json
+}
+```
+
+- The output can be `{ output }`, `{ data: { output } }`, `{ data }` or the body
+  itself depending on the host response.
+- When `ok !== true`, extract the message in this order: `json.message`,
+  `json.error`, `text`, `HTTP <status>`, then a generic fallback. Preferring the
+  JSON error avoids surfacing raw serialized bodies or bare status codes.
+- Treat an unexpected or missing `output` as an error instead of coercing
+  `undefined` into UI state.
+
+`Server.OnEvent` delivers a `ServerEvent`. Check `event.serverId` against the
+active server before applying a payload. Inspect `event.data` and peel only
+wrapper keys (`data`, `output`, possibly nested) while preserving domain keys
+such as `settings` or `running`. Add fixtures for every wrapper shape.
+
 ## GUI settings sync
 
 Psychoscript cannot use the legacy `@opencode/client` settings sync. Implement
 a small sync helper inside the GUI folder:
 
-1. Call `get` with `Server.RpcAsync(id, "get", {})` and unwrap the response
-   (`res.json.output`, or `res.json.data.output` depending on host response).
+1. Call `get` with `Server.RpcAsync(id, "get", {})` and unwrap the response as
+   described above.
 2. Subscribe with `Server.OnEvent("rpc.<id>.updated")` (this is the full event
    name; a partial `"rpc.<id>"` prefix is less explicit and should not be used
-   when the event name is known).
+   when the event name is known). Ignore events whose `event.serverId` is not
+   the active server.
 3. Update local state first (optimistic update), then debounce `set` patches;
    merge queued patches before sending.
 4. While a save is pending or in flight, ignore incoming `updated` events; if an
    event was skipped, refresh after the queue drains.
 5. Ignore an event whose payload compares equal to the local value (own echo).
-6. On load/save/reset failure, store an error message and show a Connection
+6. Keep a revision/generation for local edits and loads. If a refresh resolves
+   after a newer local edit or save, discard the stale result instead of
+   overwriting the newer optimistic state.
+7. If a save fails, report the error and refresh only when the current revision
+   is still the failed one and no newer edit or reset is pending. A forced
+   reload while a newer debounce/save is queued would discard that edit.
+8. On load/save/reset failure, store an error message and show a Connection
    section with Retry rather than crashing the page.
-7. Re-read settings on `Server.Connected.Connect` (or reconnect the event
+9. Re-read settings on `Server.Connected.Connect` (or reconnect the event
    stream) when available.
-8. Track settings per server: follow the routed session server (`Sessions`,
-   `Server` options `{ server }`) and clear stale reads from another server
-   with a generation token.
-9. Call `changed.Fire()` after every state mutation read by a `view.Memo`.
-
-`Server.OnEvent` delivers a `ServerEvent`; inspect `event.data` (some payloads
-are nested under `data` or `output`). Handle both shapes defensively and add a
-test/fixture for the payload.
+10. Track settings per server: follow the routed session server (`Sessions`,
+    `Server` options `{ server }`). On an active-server switch, increment a
+    server epoch/generation, cancel the pending debounce timer, clear server
+    scoped state, and ignore in-flight saves, resets and refreshes from the old
+    epoch. Scope pending counters/queues by epoch so an old server's operation
+    cannot block the new server.
+11. Async actions that touch per-server state (start/stop, reset, status,
+    diagnostics, debug info/clear, version) must capture the server generation
+    and drop completions from an old server. Reset shared loading/busy flags on
+    switch so the page cannot remain disabled.
+12. Call `changed.Fire()` after every state mutation read by a `view.Memo`.
 
 ## Capabilities and trust
 
@@ -129,6 +183,8 @@ test/fixture for the payload.
   dialog.
 - The Desktop GUI reads the `version` RPC in its About section; do not import
   `package.json` or `version.ts` from the GUI folder.
+- Keep the last successful version/status when a transient refresh fails and
+  show the error; do not clear the displayed value.
 - Keep `plugin.toml` `version` equal to `package.json`; add a package check
   that fails when they drift.
 
@@ -155,3 +211,5 @@ The common GUI checks are:
   server.
 - For server RPC calls from event handlers use `Server.RpcAsync(rpcId, method,
   input, { server?, directory? })`.
+- Filter `Server.OnEvent` payloads by `event.serverId` when the host supplies
+  it and the plugin tracks more than one server.

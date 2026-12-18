@@ -29,9 +29,12 @@ The verifier checks:
 - the GUI `tsconfig.json` extends the host GUI tsconfig;
 - a shared pure library, when present, is self-contained and has no host
   globals;
-- the entry/module format is consistent: `.js`/`.jsx` entries use CommonJS
-  (no ESM `import`/`export`) and do not leave `.ts`/`.tsx` files that the host
-  would ignore; `.ts`/`.tsx` entries are accepted as zero-build TS/TSX;
+- the entry/module format is consistent: the GUI entry must assign
+  `plugin.defineWindow(...)` to `module.exports` and must not use a top-level
+  ESM `export` (the host reads `__half` directly on `module.exports`);
+  `.js`/`.jsx` entries are CommonJS and do not leave `.ts`/`.tsx` files that
+  the host would ignore; `.ts`/`.tsx` entries are accepted as zero-build
+  TS/TSX;
 - the target contract/version is checked against features used (do not rely
   on dev-only contract 1.22 APIs on a 1.21/2.6.3 host);
 - RPC contracts exist and a version RPC is present (otherwise a warning).
@@ -53,11 +56,29 @@ The verifier checks:
   them; only remove legacy GUI artefacts (`dist/gui-experimental.cjs`).
 - Keep custom build outputs/assets/scripts (for example generated runtime files
   or extra package directories) and verify them in `check:tarball`.
+- Keep `check:package`/`check:tarball` strict: every export resolves, the GUI
+  folder is present in the tarball, `./gui-experimental` targets `plugin.toml`,
+  no legacy `dist/gui-experimental.cjs` is built, and the GUI entry uses
+  `module.exports` (no top-level ESM export).
 - Update `check-package` for the repository's actual export map; do not assume
   the standard template entries or file names.
 - If a layout reorganisation was accepted as an optional phase, update every
   export, tsconfig/build path and test together and document the new dependency
   direction; otherwise keep the existing source layout.
+
+## Regression tests
+
+Cover the migration-specific failure modes with unit tests or fixtures:
+
+- entry export guard: assert the entry assigns `module.exports` and has no
+  top-level ESM `export`; repeat the check in `check:package`;
+- settings sync races: failed save with a newer pending edit, stale refresh
+  resolving after a newer save, server switch cancelling a pending timer and
+  discarding in-flight saves/resets, remote events filtered by `serverId`, and
+  stale async action completions dropped with busy flags reset;
+- RPC/event wrappers: `{ output }`, `{ data: { output } }`, `{ data }` and raw
+  bodies; error extraction order `json.message`/`json.error` -> `text` ->
+  `HTTP <status>`.
 
 ## Host and CI compatibility
 
@@ -83,6 +104,18 @@ Install the matching `@opencode/plugin`/`@opencode/theme` SDK in CI with
   install and `opencode plugin list`; `opencode-desktop --plugin-dir <folder>`
   (with `--plugin-hot` while editing) loads the GUI folder directly for
   development.
+- Headless host load check (complements, and does not replace, the visual
+  Desktop check): run `opencode --plugin-dir <manifest-dir> --plugin-index`
+  with an isolated `HOME`/`XDG_*` directory and a free port. Confirm the log
+  lists the plugin id/version, its commands, its settings search entries and
+  no plugin errors. This verifies host ingestion and registration without
+  opening the Desktop UI.
+- For server/RPC proof, run the isolated CLI/service on a free port and check
+  `/api/plugin` reports `server`, `tui`, `rpc` and `gui` features active, and
+  `/api/plugin/gui` returns the manifest and revision. Direct `/api/rpc/...`
+  calls to plugin RPCs may need `location[directory]=<plugin-dir>`; without it
+  the server can answer `rpc.unavailable`. Read responses as wrapped in
+  `settings-rpc-and-events.md`.
 - When validating against an already-running 2.6 host after the migration
   changed `package.json` `exports` or the GUI target, restart the background
   service (`opencode service restart`, or stop/start the service/app) before

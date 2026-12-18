@@ -85,8 +85,20 @@ Module rules:
 |---|---|
 | `.js` | CommonJS only (`require` / `module.exports`); ESM `import`/`export` does not load |
 | `.jsx` | CommonJS-style JSX (same restriction as `.js`) |
-| `.ts` | Zero-build TypeScript; ESM `import`/`export` or CommonJS |
-| `.tsx` | Zero-build TypeScript + JSX (`__rune_jsx` / `__rune_frag`); ESM or CommonJS |
+| `.ts` | Zero-build TypeScript; local modules may use ESM `import`/`export`, but the entry must expose the host half via `module.exports` |
+| `.tsx` | Zero-build TypeScript + JSX (`__rune_jsx` / `__rune_frag`); same entry rule as `.ts` |
+
+Entrypoint export rule:
+
+- The 2.6.3 host reads `__half` directly on `module.exports`.
+  `export default plugin.defineWindow(...)` is lowered to `exports.default` and
+  the plugin does not start.
+- In the entry file, assign the half with
+  `module.exports = plugin.defineWindow((ctx) => { ... })` and do not use
+  top-level ESM `export` statements there.
+- Other modules inside the manifest folder may use ESM `import`/`export` when
+  the entry is `.ts` or `.tsx`; only the entry needs the CommonJS assignment.
+- Guard this in `check:package` and a unit test; the verifier checks it too.
 
 Entry selection matters:
 

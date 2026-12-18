@@ -275,6 +275,7 @@ if (manifestText !== "") {
   const version = field("version")
   const contract = field("contract")
   const entry = field("entry")
+  let entryRelToRoot = ""
   if (id === undefined || !/^[a-z][a-z0-9-]{0,63}$/.test(id)) fail("manifest.id", `invalid plugin.toml id: ${id ?? "missing"}`, manifestPath)
   else pass("manifest.id", `plugin.toml id: ${id}`)
   if (version === undefined || typeof pkg.version !== "string" || version !== pkg.version) {
@@ -289,7 +290,10 @@ if (manifestText !== "") {
     const relEntry = relative(guiDirAbs, entryAbs)
     if (relEntry.startsWith("..") || relEntry === "" || !existsSync(entryAbs) || !statSync(entryAbs).isFile()) {
       fail("manifest.entry", `plugin.toml entry does not resolve inside the GUI folder: ${entry}`, manifestPath)
-    } else pass("manifest.entry", `plugin.toml entry: ${entry}`)
+    } else {
+      entryRelToRoot = toPosix(relative(root, entryAbs))
+      pass("manifest.entry", `plugin.toml entry: ${entry}`)
+    }
   }
   const capMatch = /^capabilities\s*=\s*\[([\s\S]*?)\]/m.exec(manifestText)
   const capabilities = capMatch ? [...capMatch[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]) : []
@@ -302,6 +306,28 @@ if (manifestText !== "") {
     fail("manifest.entry-format", `unsupported GUI entry extension: ${entry} (expected .js, .jsx, .ts or .tsx)`, manifestPath)
   } else if (entryExt === ".ts" || entryExt === ".tsx") {
     pass("manifest.entry-format", `zero-build ${entryExt} GUI entry (TS/TSX; schema/docs may still mention .js)`)
+  }
+  if (entryRelToRoot !== "") {
+    const entryText = readText(entryRelToRoot)
+    if (!/\bmodule\.exports\s*=/.test(entryText)) {
+      fail(
+        "entry.cjs-export",
+        "GUI entry must assign plugin.defineWindow(...) to module.exports; the host reads __half directly on module.exports",
+        entryRelToRoot,
+      )
+    } else {
+      pass("entry.cjs-export", "GUI entry assigns the plugin half to module.exports", entryRelToRoot)
+    }
+    if (
+      (entryExt === ".ts" || entryExt === ".tsx") &&
+      /^\s*export\s+(?:default|const|let|var|function|class|async|\{|\*)/m.test(entryText)
+    ) {
+      fail(
+        "entry.esm-export",
+        "GUI entry must not use top-level ESM export; export default lowers to exports.default and the host cannot find __half",
+        entryRelToRoot,
+      )
+    }
   }
 
   // --- GUI folder files ----------------------------------------------------
