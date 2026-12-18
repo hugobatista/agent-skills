@@ -315,7 +315,11 @@ Read `references/2.5-to-2.6-mapping.md` and
 - Add a `version` RPC method if absent; the GUI About row must read it, not
   import `package.json`.
 - If a debug log exists, keep/add a debug RPC (`info`, `write`, `clear`) and a
-  GUI Debug section with path/size, copy, reveal and clear.
+  GUI Debug section with path/size, copy, reveal and clear. Refresh `info`
+  after confirmed settings writes/resets that can add log lines, not only on
+  mount and clear; clear the active log and rotated backups (for example
+  `debug.log.1`); and capture the pre-mutation debug flag when a reset restores
+  logging off so its log entry is not gated by the post-reset value.
 - Declare `server-write` only when the GUI uses RPC or mutating requests.
 - Document every capability requested in `gui/plugin.toml` in the plugin
   README: what it allows, why the plugin needs it (for example `server-write`
@@ -455,7 +459,11 @@ Read `references/validation.md`.
   as `index.d.ts` versus `server/index.d.ts` collide. Stage files under unique
   flattened names or archive `dist/`, and make draft dispatch retry-safe
   (`git checkout -B` with full checkout history and `gh release upload
-  --clobber` for an existing draft, refusing published releases).
+  --clobber` for an existing draft, refusing published releases). A failed
+  `gh release create` can leave a draft with partially uploaded assets; remove
+  or replace those on retry, and make the release-branch push idempotent too
+  (an existing `release/vX.Y.Z` branch fails from a shallow checkout; fetch
+  full history or update it explicitly).
 - A capability declared in `plugin.toml` without README documentation is
   incomplete: the Desktop trust prompt asks for each declared capability, and
   users must be able to read what it grants, why it is needed, that approval is

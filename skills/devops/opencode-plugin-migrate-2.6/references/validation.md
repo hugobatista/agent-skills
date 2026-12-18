@@ -165,7 +165,9 @@ Install the matching `@opencode/plugin`/`@opencode/theme` SDK in CI with
     work (`ui.field` needs `ctx.CreateEditor` with `editor.Version()` in the
     containing memo version; `w="full"` inside a settings row can collapse the
     field);
-  - debug log path/size/copy/reveal/clear (if present);
+  - debug log path/size/copy/reveal/clear (if present), including size refresh
+    after a save and reset, a reset entry when debug was on, and removal of
+    rotated backups on clear;
   - About version row matches `package.json`;
   - locales and icons render;
   - no error in the plugin console/DevTools;

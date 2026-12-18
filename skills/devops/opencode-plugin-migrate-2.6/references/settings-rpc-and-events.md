@@ -219,6 +219,13 @@ The common GUI checks are:
 - Log file row shows `<path> · <size>` from the debug `info` method.
 - Copy calls `System.CopyText(path)`; Reveal calls `System.Reveal(path)`.
 - Clear calls the debug `clear` method, refreshes info and shows a toast.
+- Refresh `info` after confirmed settings saves and resets (they can append log
+  lines), on reconnect, and after clear. TUI dialogs that show path/size should
+  refresh after save, reset and clear too.
+- A server reset restores defaults, often `debug: false`: capture whether debug
+  was enabled before resetting if the reset itself should be logged.
+- Clear removes the active log and rotated backups (for example
+  `debug.log.1`) and resets cached sizes; a new log line recreates the file.
 - Debug lines contain only event names, decisions, counts and safe metadata.
 
 ## Events and HTTP reads
