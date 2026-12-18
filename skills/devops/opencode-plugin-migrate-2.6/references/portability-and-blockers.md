@@ -1,0 +1,127 @@
+# Portability and blockers
+
+Run the audit before editing any source file. Classify every legacy GUI
+feature and stop if a blocker needs a product decision.
+
+## Classification
+
+### Portable directly
+
+These map cleanly to 2.6 Psychoscript:
+
+- settings pages, commands, menus and settings sections;
+- simple panels, lists, forms, toggles, text inputs and selects;
+- buttons, dialogs, confirmations, prompts, toasts and clipboard/reveal;
+- slots, titlebar items, panel tabs and session header badges;
+- icons as `icons/*.svg` files and JSON locale catalogs;
+- settings stored on the server in `ctx.storage` and read/written over RPC;
+- data reads/writes through the server RPC or HTTP services.
+
+### Adaptable
+
+These need a rewrite but have a direct target in the 2.6 host API:
+
+- `@opencode/plugin/gui` and `usePlugin()` → `plugin.defineWindow` and
+  `ctx.GetService(...)`;
+- Solid signals, memos, effects and lazy components → plain state,
+  `ctx.CreateSignal()`, `view.Memo`, `task.defer`/`task.spawn`;
+- `ctx.client`, `session.server.client`, `ctx.sessions`, `ctx.servers` →
+  `Server.RpcAsync`/`RequestAsync`/`Resource`/`OnEvent`, `Sessions`, `Servers`,
+  `Models`;
+- JSX DOM tags such as `<div>`, `<span>`, `<button>` in legacy Solid
+  components → `ui.col`, `ui.row`, `ui.text`, `ui.button`, `ui.rich`, etc.;
+- CSS files and inline styles for the plugin's own layout → `ui.*` props and
+  semantic tokens; if the CSS only styles the plugin's own elements, rewrite
+  it to the UI node tree;
+- `Store.global(Schema, ...)` with a simple serialisable shape → `Store.Value`
+  with plain data and `[[stores]]` in `plugin.toml`;
+- `@opencode/client` calls in the GUI → server RPC methods or documented host
+  HTTP endpoints;
+- icons imported with `?raw` and i18n objects → `icons/*.svg` and
+  `locales/en.json`;
+- `ctx.dialogs`, `ctx.toast`, `ctx.system`, `ctx.desktop.reveal` → `Dialog`,
+  `Toast`, `System` services;
+- `SettingsPage`/`Panel`/`Slot`/`MenuItem`/`TitlebarItem` → the corresponding
+  `ctx.Add*` contribution.
+
+### Blockers — stop and ask
+
+A blocker is a behaviour that has **no equivalent** in the confined host and
+cannot be replaced mechanically. Report it before rewriting anything.
+
+Typical blockers:
+
+1. **Direct DOM or browser APIs**: `document`, `window`, `HTMLElement`,
+   `querySelector(All)`, `getElementById`, `addEventListener`, event dispatch,
+   `history.pushState/replaceState`, `PopStateEvent`, `WheelEvent`,
+   `ResizeObserver`, `MutationObserver`, `IntersectionObserver`,
+   `requestAnimationFrame`, `getComputedStyle`, refs to host DOM nodes,
+   scrolling host elements, focus manipulation through DOM nodes.
+2. **CSS targeting host internals**: selectors on host attributes
+   (`[data-component="settings-row"]`, `[data-slot="…"]`), host class names,
+   `:has(...)`, injected `<style>`/`Style` rules that alter host layout.
+   CSS that only styles the plugin's own legacy elements is an adaptation, not
+   a blocker — rewrite it with `ui.*`.
+3. **`effect` Schema stores or complex client-only persistence**: Psychoscript
+   `Store.Value` stores plain JSON data. `Store.global(Schema...)` and other
+   `effect`-driven state need a redesign; if the persisted shape or validation
+   is non-trivial, treat it as a blocker until the user approves the new plain
+   data model.
+4. **Electron/desktop-specific APIs** with no service equivalent (for example
+   private browser/Electron hooks, native menus not exposed by the host).
+5. **Arbitrary npm packages or Node/Bun APIs used in the GUI**: no host
+   replacement; either move the work to the server or redesign the feature.
+6. **Direct network/browser globals**: `fetch`, `WebSocket`,
+   `XMLHttpRequest`, storage APIs, service workers; move to server RPC or a
+   host service and declare capabilities only when needed.
+7. **Features that depend on unsupported native surfaces** (for example
+   custom canvas rendering, raw audio/video, or browser-only layouts) until a
+   host service or UI node exists.
+
+`dom-markup` in a legacy `.tsx` file is usually an adaptation (host UI
+components are replaced by `ui.*` nodes). It is not a blocker by itself, but
+it is a large rewrite. Keep the distinction: **DOM markup → rewrite; DOM
+API/CSS host selectors/effect stores → blocker**.
+
+## Gate procedure
+
+1. Run the audit script:
+   ```sh
+   node <skill-dir>/scripts/audit-plugin.mjs <plugin-dir>
+   ```
+2. Read the **PORTABILITY GATE** section.
+3. If there are blockers:
+   - do not edit the plugin yet;
+   - send a short report to the user with blocker kind, file, line and
+     evidence;
+   - propose options: redesign with `ui.*`/services, move behaviour to the
+     server RPC, drop or defer the feature with explicit user approval, or
+     leave the legacy GUI behind (2.6 ignores it);
+   - wait for a decision before continuing.
+4. If there are no blockers, proceed to the layout decision and migration
+   plan. Record the adaptation list so nothing is silently dropped.
+
+## Report template
+
+```text
+Migration audit — <package>@<version>
+Portability gate: BLOCKED / CLEAR
+
+Blockers:
+- <kind> — <file>:<line>: <evidence>
+  Impact: <what feature/behaviour is affected>
+  Options: <redesign / server RPC / defer / other>
+
+Adaptations:
+- <kind> — count and main files
+
+Shared pure modules imported by GUI:
+- ...
+
+RPC/settings/version present:
+- ...
+```
+
+A blocker report is a valid outcome of the skill. Do not pretend that DOM
+scrolling, host layout hacks or `effect` schemas have a Psychoscript
+equivalent.

@@ -32,8 +32,10 @@ skills listed at the end.
    provides `@opencode/plugin`, `@opencode/ui`, `@opencode/theme`, `@opentui/*`
    and `solid-js`. Mark the server/TUI modules as `external` in the build; the
    Desktop GUI is a zero-build Psychoscript folder.
-2. If the plugin has UI, it must support **both** TUI and Desktop. There is no
-   TUI-only or Desktop-only mode.
+2. If a plugin has UI, it must support **both** TUI and Desktop. There is no
+   TUI-only or Desktop-only mode for new plugins. A legacy plugin migrated to
+   2.6 keeps the surfaces it already had; use `opencode-plugin-migrate-2.6` for
+   migration work.
 3. User-changeable settings live in the server's `ctx.storage` and are shared
    with TUI and Desktop over RPC. Do not create a separate config file for them.
 4. The committed `bun.lock` is the local baseline. CI resolves the Bun and SDK
@@ -66,13 +68,25 @@ skills listed at the end.
 - TUI plugins use `Plugin.define` from `@opencode/plugin/tui` and register
   commands with `ctx.keymap.layer`.
 - Desktop plugins are **Psychoscript folders**, not a Solid/Vite bundle. The
-  package points `./gui-experimental` at `./gui/plugin.toml`; the folder holds
-  `plugin.toml` + `init.tsx` (or `.js`). The app loads the folder from the
-  local sidecar only (`GET /api/plugin/gui` returns local paths). The GUI uses
-  `@opencode/plugin` (`plugin.defineWindow`), `@opencode/ui` or JSX primitives,
-  `ctx.Add*`, `ctx.GetService`, `Server.RpcAsync`/`Server.OnEvent`, `view.Memo`,
+  package points `./gui-experimental` at a `plugin.toml` (conventionally
+  `./gui/plugin.toml`); the export key is fixed, the target file name is fixed
+  and the folder name is configurable. The folder holds `plugin.toml` +
+  `init.tsx` (or `.js`). The app loads the folder from the local sidecar only
+  (`GET /api/plugin/gui` returns local paths). The GUI uses `@opencode/plugin`
+  (`plugin.defineWindow`), `@opencode/ui` or JSX primitives, `ctx.Add*`,
+  `ctx.GetService`, `Server.RpcAsync`/`Server.OnEvent`, `view.Memo`,
   `ctx.CreateSignal` and `ctx.CreateEditor`. It cannot import npm packages,
-  `effect`, `@opencode/client` or Solid.
+  `effect`, `@opencode/client`, `@opencode/plugin/rpc` or Solid, nor import
+  files outside the manifest folder.
+- If a hybrid plugin shares pure logic between Desktop and server/TUI, keep
+  one pure source inside the manifest folder (for example `gui/lib/`) and let
+  server/TUI import it, or generate a clean copy with a drift check. Pure RPC
+  contract data (types, JSON Schemas, method/event names) belongs in that
+  shared pure module; host-bound `Rpc.define(...)` bindings are created
+  separately where `@opencode/plugin/rpc` is available (server and TUI). A
+  separate protocol folder is optional, not required. Document why the shared
+  folder lives under the manifest folder and keep it free of host/Node/Bun
+  imports.
 - `plugin.toml` declares `capabilities = ["server-write"]` when the GUI calls
   server RPCs through `Server.RpcAsync`; Desktop asks for trust for it.
 - Local loading: install the package with `opencode plugin add` (global
@@ -394,8 +408,10 @@ Use `draft-release` for the process. Plugin-specific checks:
 - `@opencode/plugin/gui` and `@opencode/plugin/gui/vite` were removed in 2.6 →
   use `gui/plugin.toml` + `gui/init.tsx`; do not add Vite, `vite-plugin-solid`
   or a `dist/gui-experimental.cjs` bundle.
-- `./gui-experimental` must point at `./gui/plugin.toml` and `files` must include
-  `gui`; an old `.cjs` export is ignored with a warning by 2.6.
+- `./gui-experimental` is the fixed export key and its target must resolve to a
+  file named `plugin.toml` (conventionally `./gui/plugin.toml`); `files` must
+  include that folder. The folder name itself is configurable. An old `.cjs`
+  target is ignored with a warning by 2.6.
 - A GUI `.tsx`/`.js` importing npm packages, `effect`, `@opencode/client` or
   Solid fails in the host → only use `@opencode/plugin`, `@opencode/ui`, local
   files and the host services. Call the server with `Server.RpcAsync` and
@@ -428,10 +444,8 @@ Use `draft-release` for the process. Plugin-specific checks:
   (`writing-a-plugin.md`, `api.md`) — the 2.6 GUI patterns.
 - The official zero-build TSX starter in
   `packages/desktop/scripts/new-plugin.mjs` — JSX primitives, `task`, services.
-- `hugobatista/opencode-peak-badge`, `hugobatista/opencode-usage-insights`,
-  `hugobatista/opencode-prompt-logger` and `hugobatista/opencode-branch-guard`
-  are legacy 2.5 plugins: use them for server/TUI patterns, not for the 2.6
-  Solid/Vite GUI (which was removed).
+- `opencode-plugin-migrate-2.6` — generic migration workflow for existing 2.5
+  Solid/Vite plugins (audit, layout/shared-code decisions, mapping, validation).
 
 ## Done checklist
 
@@ -466,6 +480,8 @@ Use `draft-release` for the process. Plugin-specific checks:
 
 ## Related skills
 
+- `opencode-plugin-migrate-2.6` 🔒 — migrate an existing 2.5 Solid/Vite GUI
+  plugin to 2.6 Psychoscript.
 - `node-ci` — base GitHub Actions workflows and guardrails.
 - `draft-release` 🔒 — release process.
 - `github-templates` — canonical issue/PR templates and CONTRIBUTING; use its

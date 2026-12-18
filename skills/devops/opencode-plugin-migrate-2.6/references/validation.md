@@ -1,0 +1,115 @@
+# Validation, documentation and release
+
+## Automated checks
+
+Run these in the migrated plugin after changing files:
+
+```sh
+node <skill-dir>/scripts/verify-migration.mjs <plugin-dir>
+bun run typecheck
+bun run build
+bun test
+bun run check:package
+bun run check:tarball
+```
+
+Also preserve and run any plugin-specific checks (`check:platform`, `bench`,
+`report`, `demo`, `screenshots` if they exist). Run `verify-migration` with
+`--json` in CI if the repository wants machine-readable output.
+
+The verifier checks:
+
+- `./gui-experimental` resolves to an existing `plugin.toml`;
+- `package.json` `files` publishes the GUI folder;
+- legacy Vite/Solid GUI dependencies, configs, bundles and imports are gone;
+- `plugin.toml` id/version/contract/entry/capabilities/stores are valid;
+- the GUI has no CSS, DOM APIs, Node/Bun globals, `@opencode/client`, `effect`,
+  `solid-js`, npm imports, raw asset imports or imports escaping its folder;
+- locales are flat JSON objects; icons are vector SVG without scripts;
+- the GUI `tsconfig.json` extends the host GUI tsconfig;
+- a shared pure library, when present, is self-contained and has no host
+  globals;
+- RPC contracts exist and a version RPC is present (otherwise a warning).
+
+## Typing and builds
+
+- Typecheck the root/server/TUI program and the GUI program separately:
+  ```sh
+  tsc --noEmit
+  tsc -p <manifest-dir>/tsconfig.json --noEmit
+  ```
+- Keep host-provided modules external in the Bun build:
+  `@opencode/plugin`, `@opencode/plugin/rpc`, `@opencode/plugin/tui`,
+  `@opencode/plugin/tui/context`, `@opencode/theme`, `@opentui/core`,
+  `@opentui/solid`, `solid-js`. Do not add `@opencode/plugin/gui`.
+- Preserve the staging-directory swap if the plugin service watches `dist`.
+- Keep custom build outputs/assets/scripts (for example generated runtime files
+  or extra package directories) and verify them in `check:tarball`.
+- Update `check-package` for the repository's actual export map; do not assume
+  the standard template entries or file names.
+
+## Host and CI compatibility
+
+Resolve the newest stable OpenCode release tag whose package version matches
+the tag (the repository also publishes companion packages), read its
+`package.json` `packageManager` for the Bun version, and use that Bun in CI.
+Install the matching `@opencode/plugin`/`@opencode/theme` SDK in CI with
+`--no-save` if the checked-in lockfile pins a different version.
+
+- CI `paths` include the GUI folder (`gui/**` or the manifest folder) and
+  exclude removed Vite config files.
+- Minimum-host job uses the oldest supported 2.6 version (for example 2.6.0)
+  when the plugin supports the whole 2.6 line; the main job uses the newest
+  stable (2.6.x).
+- Keep the lockfile frozen with `bun install --frozen-lockfile`.
+- Do not add the host SDK overlay to publish/release workflows, where the SDK
+  must stay external to the artifact.
+
+## Local validation
+
+- Use an OpenCode 2.6.x CLI/Desktop build. `opencode plugin check` validates
+  package metadata; `opencode plugin add` in an isolated config can confirm
+  install and `opencode plugin list`; `opencode-desktop --plugin-dir <folder>`
+  (with `--plugin-hot` while editing) loads the GUI folder directly for
+  development.
+- Confirm the plugin resolves through the host (`@opencode/plugin/host`
+  `resolve` or the Desktop plugin inspector) to the `plugin.toml` manifest.
+- In Desktop, approve the trust prompt, open a session with the GUI and verify:
+  - header badge/tooltips or slots (if any);
+  - panels/tabs, menus, commands and keybindings;
+  - settings page load/save/reset, shared with TUI in both directions;
+  - debug log path/size/copy/reveal/clear (if present);
+  - About version row matches `package.json`;
+  - locales and icons render;
+  - no error in the plugin console/DevTools;
+  - remote-server behaviour matches the documented sidecar-only promise.
+
+If a portability blocker was reported earlier, confirm the user's decision was
+implemented or the feature is explicitly deferred; do not claim parity that
+was not tested.
+
+## Documentation checklist
+
+- README/requirements: OpenCode `>=2.6.0` (or the chosen minimum) and OpenCode
+  Desktop 2.6+ for the GUI.
+- Compatibility table: last legacy release for OpenCode `<2.6` with the exact
+  install pin (`<package>@<version>`); migrated line requires OpenCode `>=2.6`.
+- Release notes: state the breaking GUI change and the requirement change.
+- `docs/desktop.md` (or equivalent): Psychoscript zero-build GUI, trust prompt
+  and capabilities, local-sidecar-only loading, remote server behaviour,
+  differences from the legacy GUI/visual layout.
+- Install/configuration docs: `opencode plugin add`, local checkout path,
+  `--plugin-dir`/`--plugin-hot`, version sync between `package.json` and
+  `plugin.toml`.
+- `CONTRIBUTING`/internals: document the shared pure kernel location and its
+  purity rule if one exists; no dual GUI maintenance.
+- Update screenshots if the layout/theme changed.
+
+## Release
+
+- Bump `package.json` and `plugin.toml` versions together.
+- Validate the last legacy release against an OpenCode `<2.6` host (or reuse
+  existing CI evidence) before freezing its pin.
+- Run the full pre-release checklist, build a draft release without publishing,
+  and let a human approve publication.
+- Do not publish or tag without explicit authorization.
