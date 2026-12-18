@@ -65,6 +65,10 @@ These need a rewrite but have a direct target in the 2.6 host API:
   HTTP endpoints;
 - icons imported with `?raw` and i18n objects → `icons/*.svg` and
   `locales/en.json`;
+- `Intl.DateTimeFormat`, `Intl.NumberFormat`, `Intl.RelativeTimeFormat` and
+  other `Intl.*` calls in the GUI or shared kernel → `I18n.Date`/`Number`/
+  `RelativeTime` in the GUI, or pure `Date`/`Number` formatting in shared code
+  (Psychoscript has no global `Intl`; a `try/catch` fallback hides the break);
 - `ctx.dialogs`, `ctx.toast`, `ctx.system`, `ctx.desktop.reveal` → `Dialog`,
   `Toast`, `System` services;
 - `SettingsPage`/`Panel`/`Slot`/`MenuItem`/`TitlebarItem` → the corresponding

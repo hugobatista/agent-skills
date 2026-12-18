@@ -170,8 +170,8 @@ the GUI docs page still says CommonJS; verify the target host first.
 - Put the pure modules in the manifest folder (for example `gui/lib/`).
 - Server and TUI import them with relative paths (`../gui/lib/core`).
 - Keep `gui/lib` pure: relative imports only, no `bun:*`, `node:*`,
-  `@opencode/*`, `@opentui/*`, `solid-js`, `effect`, `@opencode/client`, DOM
-  or `process`.
+  `@opencode/*`, `@opentui/*`, `solid-js`, `effect`, `@opencode/client`, DOM,
+  `process` or global `Intl`.
 - Add a guard test or package check that rejects forbidden imports in the pure
   library.
 - Declarations/build interaction: when server/TUI code imports `gui/lib` TS,

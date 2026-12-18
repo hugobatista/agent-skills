@@ -352,10 +352,15 @@ function add(list, kind, evidence) {
 const DOM_API = /(?:\bdocument\.(?:querySelector(?:All)?|getElementById|createElement|body|documentElement|addEventListener|fonts)\b|\bwindow\.(?:location|history|addEventListener|dispatchEvent|setTimeout|clearTimeout|setInterval|clearInterval|requestAnimationFrame|innerWidth|innerHeight|getComputedStyle|matchMedia)\b|\b(?:HTMLElement|MutationObserver|ResizeObserver|IntersectionObserver|CSSStyleSheet|PopStateEvent|WheelEvent|KeyboardEvent|MouseEvent)\b|\b(?:querySelector(?:All)?|getElementById)\s*\(|\bhistory\.(?:pushState|replaceState|back|forward)\b|\brequestAnimationFrame\s*\(|\bgetComputedStyle\s*\()/g
 const DOM_MARKUP = /<(div|span|pre|input|textarea|label|img|a|ul|ol|li|p|section|article|header|footer|main|nav|table|thead|tbody|tr|td|th|svg|canvas|iframe|style)\b/g
 const HOST_CSS_SELECTOR = /(?:\[data-component\s*=\s*["'](?:settings-row|settings-list|settings-section|settings-page|select-v2|tab|titlebar|session-[^"']*|tooltip|button|input|dialog)[^"']*["']|\[data-slot\s*=\s*["'](?:settings-row[^"']*|session-[^"']*|titlebar[^"']*|app-[^"']*)[^"']*["']|:has\s*\()/g
+const INTL_API = /\b(?:globalThis\.)?Intl\s*(?:\.|\[)/g
 
 for (const rel of guiScripts) {
   add(blockers, "dom-api", matchEvidence(rel, DOM_API))
   if (rel.endsWith(".tsx") || rel.endsWith(".jsx")) add(adaptations, "dom-markup", matchEvidence(rel, DOM_MARKUP))
+}
+for (const rel of legacyGuiGraph) {
+  if (!SCRIPT_EXTS.has(extname(rel)) || rel.endsWith(".d.ts")) continue
+  add(adaptations, "intl-api", matchEvidence(rel, INTL_API))
 }
 const cssFiles = guiFileList.filter((file) => file.endsWith(".css"))
 for (const rel of cssFiles) add(blockers, "css-host-selector", matchEvidence(rel, HOST_CSS_SELECTOR))
@@ -434,7 +439,7 @@ for (const rel of [...legacyGuiGraph].sort()) {
   const unresolvedOrOutside = specs
     .filter((spec) => spec.startsWith("."))
     .some((spec) => resolveLocal(rel, spec) === undefined && !spec.endsWith(".css"))
-  const usesGlobals = /\b(?:process\.env|Bun\.|require\s*\(|document\.|window\.(?:location|history|addEventListener|dispatchEvent|innerWidth|innerHeight|requestAnimationFrame|getComputedStyle)|HTMLElement|ResizeObserver|MutationObserver)\b/.test(textOf(rel))
+  const usesGlobals = /\b(?:process\.env|Bun\.|require\s*\(|document\.|window\.(?:location|history|addEventListener|dispatchEvent|innerWidth|innerHeight|requestAnimationFrame|getComputedStyle)|HTMLElement|ResizeObserver|MutationObserver|Intl\.)\b/.test(textOf(rel))
   const importsPackageJson = specs.some((spec) => spec.endsWith("package.json"))
   if (external.length === 0 && !unresolvedOrOutside && !usesGlobals && !importsPackageJson) {
     const others = [...(importedBy.get(rel) ?? [])].filter((user) => !legacyGuiFiles.has(user) && !legacyGuiGraph.has(user))

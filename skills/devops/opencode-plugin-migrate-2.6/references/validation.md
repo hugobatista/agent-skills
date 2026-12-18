@@ -23,12 +23,13 @@ The verifier checks:
 - `package.json` `files` publishes the GUI folder;
 - legacy Vite/Solid GUI dependencies, configs, bundles and imports are gone;
 - `plugin.toml` id/version/contract/entry/capabilities/stores are valid;
-- the GUI has no CSS, DOM APIs, Node/Bun globals, `@opencode/client`, `effect`,
-  `solid-js`, npm imports, raw asset imports or imports escaping its folder;
+- the GUI has no CSS, DOM APIs, Node/Bun globals, global `Intl.*`,
+  `@opencode/client`, `effect`, `solid-js`, npm imports, raw asset imports or
+  imports escaping its folder;
 - locales are flat JSON objects; icons are vector SVG without scripts;
 - the GUI `tsconfig.json` extends the host GUI tsconfig;
-- a shared pure library, when present, is self-contained and has no host
-  globals;
+- a shared pure library, when present, is self-contained, has no host
+  globals and does not use the global `Intl` object;
 - the entry/module format is consistent: the GUI entry must assign
   `plugin.defineWindow(...)` to `module.exports` and must not use a top-level
   ESM `export` (the host reads `__half` directly on `module.exports`);
@@ -88,6 +89,10 @@ Cover the migration-specific failure modes with unit tests or fixtures:
 - RPC/event wrappers: `{ output }`, `{ data: { output } }`, `{ data }` and raw
   bodies; error extraction order `json.message`/`json.error` -> `text` ->
   `HTTP <status>`.
+- formatting without `Intl`: date/number/relative-time formatters used by the
+  GUI and shared kernel work when the global `Intl` object is absent (or a
+  static guard rejects `Intl.*` in those files), and placeholders are not
+  hidden behind a caught `ReferenceError`;
 - native capability delta: removed native-covered settings/actions are absent
   from the UI/schema, old stored enum values map to the native/default option,
   and legacy data not read by the new host is documented as not migrated;

@@ -134,6 +134,9 @@ skills listed at the end.
     per server, so the GUI follows the routed session's server
     (`Sessions.Routed()`) and never mixes caches between servers.
   - Use `task.delay`/`task.cancel` instead of DOM timers/`AbortController`.
+  - Psychoscript has no global `Intl`. Do not use `Intl.*` in the GUI or
+    shared pure kernel; use `I18n.Date`/`Number`/`RelativeTime` in the GUI and
+    pure `Date`/`Number` formatting in shared code.
   - No DOM, CSS files, HTML markup (`<div>`, `<span>`, `<pre>`), host-internal
     CSS selectors (`[data-component]`, `[data-slot]`, `:has(...)`), Node/Bun
     globals, npm imports, `@opencode/plugin/rpc`, `@opencode/client`, `effect`
@@ -576,10 +579,12 @@ Use `draft-release` for the process. Plugin-specific checks:
 - Render callbacks must stay synchronous; use `task.defer`/`task.spawn` and
   include `changed.Version()` plus all read state in `view.Memo`. Do not use
   DOM timers or `AbortController`.
-- No DOM, CSS files, HTML markup, host-internal CSS selectors, Node/Bun globals,
-  npm packages, `effect`, `solid-js`, `@opencode/client`, or raw CSS/SVG
-  imports in the GUI. Use `ui.*` nodes, semantic tokens, `icons/*.svg` and flat
-  `locales/*.json` catalogs.
+- No DOM, CSS files, HTML markup, host-internal CSS selectors, Node/Bun
+  globals, global `Intl.*`, npm packages, `effect`, `solid-js`,
+  `@opencode/client`, or raw CSS/SVG imports in the GUI. Use `ui.*` nodes,
+  semantic tokens, `icons/*.svg`, flat `locales/*.json` catalogs and
+  `I18n.Date`/`Number`/`RelativeTime` (or pure `Date`/`Number` formatting in
+  shared code).
 - `.js`/`.jsx` GUI modules are CommonJS-only; ESM `import`/`export` does not
   load. `.ts`/`.tsx` are zero-build supported on 2.6.3 runtime; do not choose
   CommonJS/Strategy B just because the GUI docs/schema still says `.js`.
@@ -648,6 +653,9 @@ Use `draft-release` for the process. Plugin-specific checks:
       `@opencode/plugin/rpc`), uses `Server.RpcAsync` + `Server.OnEvent`
       correctly, `view.Memo` versions include all read state + `changed.Fire`,
       and the settings page covers General/Debug/Reset/About/Connection.
+- [ ] No `Intl.*` in the GUI or shared pure kernel; dates, numbers and relative
+      times use `I18n.Date`/`Number`/`RelativeTime` or pure `Date`/`Number`
+      formatting, with a check or test guarding against `Intl`.
 - [ ] Pure shared code (`gui/lib/settings.ts`, `gui/lib/contracts.ts`) has one
       source, stays free of host/Node/Bun imports and is documented; pure RPC
       contracts live in `gui/lib/contracts.ts`, while server/TUI bindings call

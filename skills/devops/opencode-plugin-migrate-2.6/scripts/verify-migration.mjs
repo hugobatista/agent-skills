@@ -436,6 +436,9 @@ if (manifestText !== "") {
       fail("gui.host-css-selector", "host-internal CSS selector used inside the Psychoscript GUI", rel)
     }
     if (/\bprocess\.env\b|\bBun\./.test(text)) fail("gui.host-global", "Node/Bun global used inside the Psychoscript GUI", rel)
+    if (/\b(?:globalThis\.)?Intl\s*(?:\.|\[)/.test(text)) {
+      fail("gui.intl", "global Intl is not available in Psychoscript; use I18n.Date/Number/RelativeTime or a pure formatter", rel)
+    }
     if (/\bPLUGIN_VERSION\b|from\s+["'][^"']*version["']/.test(text)) {
       warn("gui.version-import", "GUI appears to import the plugin version directly; prefer the server version RPC", rel)
     }
@@ -568,6 +571,10 @@ if (manifestText !== "") {
       }
       if (/\b(?:process\.env|Bun\.|document\.|window\.(?:location|history|addEventListener|dispatchEvent|requestAnimationFrame|getComputedStyle)|require\s*\()\b/.test(text)) {
         fail("shared.host-global", "shared pure module references a browser/host global", rel)
+        sharedProblems += 1
+      }
+      if (/\b(?:globalThis\.)?Intl\s*(?:\.|\[)/.test(text)) {
+        fail("shared.intl", "shared pure module uses global Intl, which Psychoscript does not expose; use a pure Date/Number formatter", rel)
         sharedProblems += 1
       }
     }

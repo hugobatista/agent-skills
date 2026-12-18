@@ -64,7 +64,11 @@ cross-platform Node ESM and never modify the plugin repository.
    `effect`, `solid-js`, DOM/CSS, Node/Bun APIs or bundler asset imports. Use
    `@opencode/plugin`, `@opencode/ui`, local modules inside the manifest
    folder and host services. Declare only the capabilities the plugin needs
-   (for example `server-write` for `Server.RpcAsync`).
+   (for example `server-write` for `Server.RpcAsync`). Psychoscript does not
+   expose the global `Intl` object: do not use `Intl.*` in the GUI or in a
+   shared pure kernel it imports. Format localized dates, numbers and relative
+   times with `I18n.Date`/`I18n.Number`/`I18n.RelativeTime` in the GUI, or
+   deterministic `Date`/`Number` formatting in pure shared code.
 6. **Single source for shared logic.** Pure logic used by both GUI and
    server/TUI must have one source. Choose the shared-code strategy after the
    audit; do not duplicate domain logic. Document why a shared pure folder
@@ -296,6 +300,13 @@ Read `references/2.5-to-2.6-mapping.md` and
   instead of scanning all sessions with `Sessions.List` during render.
 - Move icons to `<manifest-dir>/icons/*.svg` and translations to
   `<manifest-dir>/locales/en.json` (flat JSON). Use `I18n.T`.
+- Audit date, number and relative-time formatting: replace `Intl.*` in GUI
+  code and shared pure modules. Psychoscript has no global `Intl`; a
+  `try/catch` fallback around `new Intl.DateTimeFormat(...)` can silently
+  return placeholders (for example a dash instead of a date) on Desktop while
+  the TUI still works. Use `I18n.Date`/`Number`/`RelativeTime` in the GUI or
+  pure formatters using `Date`/`Number` methods in the shared kernel, and add a
+  regression test with `Intl` absent or a static guard against `Intl.*`.
 - Replace `Store.global(Schema, ...)` with `Store.Value`/`SessionValue` and
   plain data; add `[[stores]]`.
 - Delete legacy GUI files (`src/gui.tsx`, old GUI components/CSS, `debug-section`
@@ -411,6 +422,13 @@ Read `references/validation.md`.
 - CSS files and CSS hacks against host internals do not exist in Psychoscript.
   Host-internal selectors and DOM manipulation are blockers, not quick
   rewrites.
+- Psychoscript has no global `Intl` object. `Intl.DateTimeFormat`,
+  `Intl.NumberFormat`, `Intl.RelativeTimeFormat` and similar calls throw at
+  runtime on Desktop even when the TUI (Bun) accepts them. A caught fallback
+  can hide the bug until a date/number shows blank or `–`; use the host
+  `I18n.Date`/`Number`/`RelativeTime` services in the GUI and pure `Date`/
+  `Number` formatting in shared code. Remember that `Date` exists and exposes
+  local and UTC getters, but `Intl` is not part of the Psychoscript contract.
 - Psychoscript aborts an entry that runs longer than 250 ms without awaiting
   (`The program ran longer than 250ms without awaiting.`). A failed render
   shows `Stopped drawing` and leaves the VM fatal, so every later redraw logs
@@ -531,8 +549,9 @@ Read `references/validation.md`.
       `[[stores]]`; entry format matches the target host rules (`.js` CJS vs
       `.ts`/`.tsx` zero-build), the entry assigns `module.exports` with no
       top-level ESM export, and no dev-only APIs beyond the target contract.
-- [ ] GUI folder self-contained: no CSS/DOM, no forbidden imports, valid
-      locales/icons and `tsconfig.json` extending the host GUI tsconfig.
+- [ ] GUI folder self-contained: no CSS/DOM, no forbidden imports, no
+      `Intl.*` in the GUI or shared pure kernel, valid locales/icons and
+      `tsconfig.json` extending the host GUI tsconfig.
 - [ ] UI surfaces migrated (settings, panels/slots/badges/menus as present);
       shared settings round-trip with TUI; debug/version present.
 - [ ] `verify-migration.mjs`, typecheck (root + GUI), build, tests,

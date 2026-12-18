@@ -225,6 +225,9 @@ for (const rel of guiFiles) {
     fail(`DOM/browser API used in the Psychoscript GUI: ${rel}`)
   }
   if (/\b(?:process\.env|Bun\.|require\s*\()\b/.test(text)) fail(`Node/Bun global used in the Psychoscript GUI: ${rel}`)
+  if (/\b(?:globalThis\.)?Intl\s*(?:\.|\[)/.test(text)) {
+    fail(`global Intl is not available in Psychoscript; use I18n.Date/Number/RelativeTime or a pure formatter: ${rel}`)
+  }
   if (/\[data-(?:component|slot|state|variant)|\:has\s*\(/.test(text)) {
     fail(`host-internal CSS selector used in the Psychoscript GUI: ${rel}`)
   }
