@@ -76,6 +76,8 @@ Every generated workflow must keep these guardrails:
 
 - Do not remove these lines from the templates. Public repositories are free today, but they may become private; the guardrails must already be in place.
 
+- **The release workflow is rerunnable.** `create_draft_release.yml` updates an existing `release/v<version>` branch and reuses a draft release for the same version instead of failing on a second attempt. Do not delete the draft to recover from a failed run.
+
 - **Runtime comes from `.python-version`; the floor comes from `requires-python`.** The templates call the shared `hugobatista/github-actions/resolve-python` action, which reads the `>=X.Y` lower bound and the runtime, exports `PYTHON_FLOOR`/`PYTHON_RUNTIME`, and never hardcodes versions in YAML. The test job runs the floor first and then the runtime only when the two differ. If you prefer not to use the action, replace the step with an inline parser.
 - **Maximum supported Python lives in `requires-python`.** Use a range such as `requires-python = ">=3.12,<3.15"` when the project cannot support newer Pythons. The upper bound is enforced by `uv`/pip. Renovate may still propose a newer `.python-version`; that PR is expected to fail until the upper bound is raised.
 - **No `PYTHON_FLOOR` repository variable.** The action reads the values from `pyproject.toml`/`.python-version` and sets `PYTHON_FLOOR`/`PYTHON_RUNTIME`. If a workflow needs `actions/setup-python`, use `python-version-file: .python-version` for the runtime.

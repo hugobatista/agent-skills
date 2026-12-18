@@ -152,9 +152,11 @@ gh release view v<version> --json isDraft,assets,url
 ```
 
 Require `isDraft: true`. Verify assets only when the workflow uploads them:
-the preflight reports `workflow.uploadsAssets`. When it does, the release
-must contain the archives the workflow produces. When it does not, an empty
-asset list is correct.
+the preflight reports `workflow.uploadsAssets` (including assets passed to
+`gh release create`, `gh release upload` and pack builds). When it does, check
+the expected files are present as release assets. Release assets are flat
+files: directories are rejected and nested outputs must be archived. When the
+workflow does not upload assets, an empty asset list is correct.
 
 Never publish. Never run `gh release edit --draft=false`, `npm publish`,
 `uv publish` or `twine upload`.
@@ -232,7 +234,10 @@ Report:
   push, do not dispatch.
 - Push fails: stop. Do not dispatch a release from a stale branch.
 - Workflow fails: read the failed log, fix, rerun the same version, and
-  reuse the draft.
+  reuse the draft. Do not delete the draft or bump the version to recover.
+- Release branch or draft already exists on rerun: update the release workflow
+  to reuse the branch and upload missing assets with `gh release upload
+  --clobber`. If the release is no longer a draft, stop instead of overwriting.
 - Draft already published: stop. Never reuse a published tag or version.
 - Version already exists on the registry: stop. Bump again only after the
   user confirms.

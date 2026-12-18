@@ -149,6 +149,8 @@ Create the directory before writing:
 mkdir -p .github/workflows
 ```
 
+The `create_draft_release` template uploads only regular files from `dist/`; `gh release create` rejects directories, so archive nested outputs or adapt the asset list if the project publishes them. It also reuses an existing release branch and draft on rerun: use `gh release upload --clobber` for missing assets instead of failing on `gh release create`.
+
 Never put `${{ inputs.* }}` or `${{ steps.* }}` inside a `run:` block. Pass the value through `env:` and use a quoted shell variable; validate it with a strict regex before use. The release templates already do this.
 
 ### Action pinning policy

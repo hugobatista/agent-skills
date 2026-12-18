@@ -206,6 +206,63 @@ async function registryLatest(project) {
   }
 }
 
+function runCommands(text) {
+  const commands = []
+  const lines = text.split(/\r?\n/)
+  let i = 0
+  while (i < lines.length) {
+    const match = /^(\s*)run:\s*(.*)$/.exec(lines[i])
+    if (!match) {
+      i += 1
+      continue
+    }
+    const indent = match[1].length
+    const inline = match[2].trim()
+    if (inline !== "" && !inline.startsWith("|") && !inline.startsWith(">")) {
+      commands.push(inline)
+      i += 1
+      continue
+    }
+    i += 1
+    let current = ""
+    while (i < lines.length) {
+      const line = lines[i]
+      const stripped = line.trim()
+      const lineIndent = line.length - line.trimStart().length
+      if (stripped !== "" && lineIndent <= indent) break
+      if (stripped !== "") current = current === "" ? stripped : `${current} ${stripped}`
+      if (current.endsWith("\\")) {
+        current = current.slice(0, -1).trimEnd()
+        i += 1
+        continue
+      }
+      if (current !== "") commands.push(current)
+      current = ""
+      i += 1
+    }
+    if (current !== "") commands.push(current)
+  }
+  return commands
+}
+
+function workflowUploadsAssets(text) {
+  if (/\bgh release upload\b|\brelease upload\b|\bbun pm pack\b|\bnpm pack\b|\buv build\b/.test(text)) return true
+  return runCommands(text).some((command) => {
+    if (!/\bgh release create\b/.test(command)) return false
+    return (
+      /(?:^|\s)["']?(?:[^"'\s]*\/|\.{1,2}\/|[^"'\s]*\*|[^"'\s]*\[@\])/.test(command) ||
+      /\.(?:tar\.gz|tgz|zip|whl|tar|gz)\b/.test(command)
+    )
+  })
+}
+
+function passesRawDirectoryGlobToReleaseCreate(text) {
+  return runCommands(text).some((command) => {
+    if (!/\bgh release create\b/.test(command)) return false
+    return /(?:^|\s)["']?[^"'\s]*\/\*(?:["']?(?:\s|$)|\.\*)/.test(command)
+  })
+}
+
 function detectWorkflow(config) {
   const dir = join(root, ".github", "workflows")
   if (!existsSync(dir)) return { workflow: null, publish: null }
@@ -216,10 +273,17 @@ function detectWorkflow(config) {
       file: `.github/workflows/${file}`,
       name: text.match(/^name:\s*(.+)$/m)?.[1].trim(),
       dispatch: /\bworkflow_dispatch\b/.test(text),
-      uploadsAssets: /gh release upload|\brelease upload\b|bun pm pack|npm pack|uv build/.test(text),
+      uploadsAssets: workflowUploadsAssets(text),
       text,
     }
   })
+  for (const entry of entries) {
+    if (passesRawDirectoryGlobToReleaseCreate(entry.text)) {
+      warn(
+        `${entry.file} passes a raw directory glob to gh release create; select regular files (for example dist/* filtered with -f) or archive directories before uploading`,
+      )
+    }
+  }
   const preferred =
     config.release_workflow === ""
       ? undefined

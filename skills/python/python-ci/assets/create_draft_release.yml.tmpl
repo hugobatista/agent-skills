@@ -55,12 +55,27 @@ jobs:
       env:
         VERSION: ${{ steps.get_version.outputs.version }}
       run: |
-        git checkout -b "release/v$VERSION"
-        git push origin "release/v$VERSION"
+        branch="release/v$VERSION"
+        remote="$(git ls-remote origin "refs/heads/$branch")"
+        if [ -n "$remote" ]; then
+          remote_sha="${remote%%[[:space:]]*}"
+          git push --force-with-lease="refs/heads/$branch:$remote_sha" origin "HEAD:refs/heads/$branch"
+        else
+          git push origin "HEAD:refs/heads/$branch"
+        fi
 
     - name: Create DRAFT release through github cli and upload assets
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         VERSION: ${{ steps.get_version.outputs.version }}
       run: |
-        gh release create "v$VERSION" --title "v$VERSION" --generate-notes --draft
+        release="v$VERSION"
+        if gh release view "$release" >/dev/null 2>&1; then
+          is_draft="$(gh release view "$release" --json isDraft --jq .isDraft)"
+          if [ "$is_draft" != "true" ]; then
+            echo "Release $release already exists and is not a draft" >&2
+            exit 1
+          fi
+        else
+          gh release create "$release" --title "$release" --generate-notes --draft
+        fi
