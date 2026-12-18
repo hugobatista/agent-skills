@@ -3,7 +3,7 @@ import { Plugin } from "@opencode/plugin/tui"
 import type { Context } from "@opencode/plugin/tui/context"
 import { createSignal } from "solid-js"
 import { createSettingsSync } from "./settings-client"
-import { sanitizeSettings, type PluginSettings } from "./settings"
+import { sanitizeSettings, type PluginSettings } from "../gui/lib/settings"
 import { createDebugClient, formatBytes, type DebugInfo } from "./debug-client"
 import { PLUGIN_VERSION } from "./version"
 
@@ -94,6 +94,7 @@ export default Plugin.define({
         })
       } else if (choice === "debugClear") {
         await debug.clear()
+        debugInfo = await debug.info()
         ctx.ui.toast.show({ message: "Debug log cleared", variant: "success" })
       } else if (choice === "reset") {
         const confirmed = await ctx.ui.dialog.confirm({

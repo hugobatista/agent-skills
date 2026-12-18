@@ -20,17 +20,30 @@ Options:
   --server                 Server-only plugin (default)
   --ui                     Server + TUI + Desktop plugin
   --description <text>     Package description
-  --author <name>          Author name (default: Hugo Batista)
+  --author <name>          Author name (default: git config user.name)
   --opencode-version <x.y.z>  Skip resolving the latest stable version
   --contract <x.y>         Skip reading the host plugin contract
   -h, --help               Show this help`)
+}
+
+function defaultAuthor() {
+  try {
+    const name = execFileSync("git", ["config", "user.name"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim()
+    if (name !== "") return name
+  } catch {
+    // Fall back to a neutral placeholder outside a configured git checkout.
+  }
+  return "Your Name"
 }
 
 const args = process.argv.slice(2)
 let target
 let name
 let description = "An OpenCode plugin."
-let author = "Hugo Batista"
+let author
 let mode = "server"
 let opencodeVersion
 let contractVersion
@@ -63,6 +76,7 @@ if (!/^(?:@[a-z0-9-]+\/)?[a-z0-9][a-z0-9._-]*$/.test(name)) {
   fail(`invalid package name: ${name}`)
 }
 
+author ??= defaultAuthor()
 const id = name.replace(/^@[^/]+\//, "").replace(/[._]/g, "-")
 const title = id
   .split("-")
@@ -76,7 +90,7 @@ function normalizeVersion(value) {
   return version
 }
 
-const OPENCODE_REPO = "sst/opencode"
+const OPENCODE_REPO = "anomalyco/opencode"
 const RELEASE_TAG = /^(?:[A-Za-z0-9][A-Za-z0-9._-]*-)?v?(\d+\.\d+\.\d+)$/
 const MAX_RELEASE_CANDIDATES = 10
 

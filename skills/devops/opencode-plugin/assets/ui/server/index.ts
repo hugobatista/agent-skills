@@ -2,7 +2,7 @@ import { Plugin } from "@opencode/plugin"
 import { PluginDebugRpc } from "./debug-rpc"
 import { clearDebug, debugPath, debugSize, writeDebug } from "./debug"
 import { PluginSettingsRpc } from "./rpc"
-import { sanitizeSettings, settingsFromEnvelope, type PluginSettings } from "./settings"
+import { sanitizeSettings, settingsFromEnvelope, type PluginSettings } from "../gui/lib/settings"
 import { PLUGIN_VERSION } from "./version"
 
 // The server owns the canonical settings. The TUI and the desktop app edit the
@@ -19,7 +19,7 @@ export default Plugin.define({
         settings = sanitizeSettings(settingsFromEnvelope(input))
         await ctx.storage.set("settings", settings)
         await notify?.(settings)
-        if (settings.debug) writeDebug("debug", "settings saved", JSON.stringify(settings))
+        if (settings.debug) writeDebug("debug", "settings saved", `enabled=${settings.enabled} debug=${settings.debug}`)
         return { settings }
       },
       reset: async () => {

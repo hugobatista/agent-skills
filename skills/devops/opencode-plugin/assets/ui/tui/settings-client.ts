@@ -1,6 +1,6 @@
 import type { OpenCodeClient } from "@opencode/client"
 import { PluginSettingsRpc } from "./rpc"
-import { sanitizeSettings, settingsFromEnvelope, type PluginSettings } from "./settings"
+import { sanitizeSettings, settingsFromEnvelope, type PluginSettings } from "../gui/lib/settings"
 
 /** RPC plumbing used by the TUI settings dialog. */
 export type SettingsSync = {

@@ -1,42 +1,22 @@
 import plugin from "@opencode/plugin";
+import {
+  DEFAULT_SETTINGS,
+  sanitizeSettings,
+  type PluginSettings,
+} from "./lib/settings";
+import { debugContract, settingsContract } from "./lib/contracts";
 
 // The Desktop GUI half of __TITLE__. It is a zero-build Psychoscript folder:
 // the app loads this TSX directly and provides @opencode/plugin and @opencode/ui.
 // Settings stay on the server (ctx.storage); the GUI talks to the server RPC
 // through Server.RpcAsync and refreshes on the RPC `updated` event.
 // plugin.toml declares the server-write capability for those RPC calls.
-
-type PluginSettings = {
-  enabled: boolean;
-  label: string;
-  debug: boolean;
-};
+// Pure settings parsing lives in ./lib/settings.ts, shared with server/TUI.
 
 type DebugInfo = {
   path: string;
   bytes: number;
 };
-
-const DEFAULTS: PluginSettings = {
-  enabled: true,
-  label: "__TITLE__",
-  debug: false,
-};
-
-function normalizeSettings(value: unknown): PluginSettings {
-  const record =
-    value !== null && typeof value === "object"
-      ? (value as Record<string, unknown>)
-      : {};
-  return {
-    enabled:
-      typeof record.enabled === "boolean"
-        ? record.enabled
-        : DEFAULTS.enabled,
-    label: typeof record.label === "string" ? record.label : DEFAULTS.label,
-    debug: typeof record.debug === "boolean" ? record.debug : DEFAULTS.debug,
-  };
-}
 
 function message(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause);
@@ -55,11 +35,12 @@ export default plugin.defineWindow((ctx) => {
   const Dialog = ctx.GetService("Dialog");
   const System = ctx.GetService("System");
   const Layout = ctx.GetService("Layout");
+  const Theme = ctx.GetService("Theme");
 
   const changed = ctx.CreateSignal();
-  const editor = ctx.CreateEditor(DEFAULTS.label);
+  const editor = ctx.CreateEditor(DEFAULT_SETTINGS.label);
 
-  let settings = { ...DEFAULTS };
+  let settings: PluginSettings = { ...DEFAULT_SETTINGS };
   let version = "";
   let error: string | undefined;
   let debugInfo: DebugInfo | undefined;
@@ -86,9 +67,9 @@ export default plugin.defineWindow((ctx) => {
   }
 
   const call = (method: string, input?: Record<string, unknown>) =>
-    rpc("__ID__.settings", method, input);
+    rpc(settingsContract.id, method, input);
   const callDebug = (method: string, input?: Record<string, unknown>) =>
-    rpc("__ID__.debug", method, input);
+    rpc(debugContract.id, method, input);
 
   async function refreshDebug(): Promise<void> {
     try {
@@ -108,7 +89,7 @@ export default plugin.defineWindow((ctx) => {
   async function refresh(): Promise<void> {
     try {
       const [state, info] = await Promise.all([call("get"), call("version")]);
-      settings = normalizeSettings(state?.settings);
+      settings = sanitizeSettings(state?.settings);
       version = typeof info?.version === "string" ? info.version : "";
       error = undefined;
       if (editor.Text() !== settings.label) editor.SetText(settings.label);
@@ -124,7 +105,7 @@ export default plugin.defineWindow((ctx) => {
     changed.Fire();
     try {
       const out = await call("set", { settings: next });
-      settings = normalizeSettings(out?.settings);
+      settings = sanitizeSettings(out?.settings);
       error = undefined;
       if (editor.Text() !== settings.label) editor.SetText(settings.label);
     } catch (cause) {
@@ -144,7 +125,7 @@ export default plugin.defineWindow((ctx) => {
     if (!confirmed) return;
     try {
       const out = await call("reset");
-      settings = normalizeSettings(out?.settings);
+      settings = sanitizeSettings(out?.settings);
       error = undefined;
       if (editor.Text() !== settings.label) editor.SetText(settings.label);
       await refreshDebug();
@@ -183,7 +164,11 @@ export default plugin.defineWindow((ctx) => {
     void save({ ...settings, label: text });
   });
 
-  Server.OnEvent("rpc.__ID__.settings").Connect(() => {
+  Server.OnEvent(`rpc.${settingsContract.id}`).Connect(() => {
+    void refresh();
+  });
+
+  Server.Connected.Connect(() => {
     void refresh();
   });
 
@@ -197,6 +182,7 @@ export default plugin.defineWindow((ctx) => {
       version,
       debugInfo?.path ?? "",
       debugInfo?.bytes ?? 0,
+      Theme.Current().id,
     ].join("|");
 
   ctx.AddSettingsPage({

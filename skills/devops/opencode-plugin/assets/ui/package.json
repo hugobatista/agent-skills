@@ -21,19 +21,19 @@
   ],
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "default": "./dist/index.js"
+      "types": "./dist/server/index.d.ts",
+      "import": "./dist/server/index.js",
+      "default": "./dist/server/index.js"
     },
     "./tui": {
-      "types": "./dist/tui.d.ts",
-      "import": "./dist/tui.js",
-      "default": "./dist/tui.js"
+      "types": "./dist/tui/tui.d.ts",
+      "import": "./dist/tui/tui.js",
+      "default": "./dist/tui/tui.js"
     },
     "./rpc": {
-      "types": "./dist/rpc.d.ts",
-      "import": "./dist/rpc.js",
-      "default": "./dist/rpc.js"
+      "types": "./dist/server/rpc.d.ts",
+      "import": "./dist/server/rpc.js",
+      "default": "./dist/server/rpc.js"
     },
     "./gui-experimental": "./gui/plugin.toml"
   },

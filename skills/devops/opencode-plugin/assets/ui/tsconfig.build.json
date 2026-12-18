@@ -5,8 +5,8 @@
     "emitDeclarationOnly": true,
     "declaration": true,
     "outDir": "dist",
-    "rootDir": "src"
+    "rootDir": "."
   },
-  "include": ["src"],
-  "exclude": ["gui"]
+  "include": ["server", "tui", "gui/lib"],
+  "exclude": ["gui/init.tsx"]
 }

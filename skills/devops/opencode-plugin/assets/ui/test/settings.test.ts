@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { DEFAULT_SETTINGS, sanitizeSettings, settingsFromEnvelope } from "../src/settings"
+import { DEFAULT_SETTINGS, sanitizeSettings, settingsFromEnvelope } from "../gui/lib/settings"
 
 test("falls back to defaults", () => {
   expect(sanitizeSettings(undefined)).toEqual(DEFAULT_SETTINGS)

@@ -1,5 +1,5 @@
 import type { OpenCodeClient } from "@opencode/client"
-import { PluginDebugRpc } from "./debug-rpc"
+import { PluginDebugRpc } from "./rpc"
 
 export type DebugDetails = Record<string, unknown>
 

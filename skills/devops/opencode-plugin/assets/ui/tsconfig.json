@@ -14,6 +14,6 @@
     "allowImportingTsExtensions": true,
     "types": ["node", "bun"]
   },
-  "include": ["src", "test", "scripts"],
-  "exclude": ["gui"]
+  "include": ["server", "tui", "gui/lib", "test", "scripts"],
+  "exclude": ["gui/init.tsx"]
 }
