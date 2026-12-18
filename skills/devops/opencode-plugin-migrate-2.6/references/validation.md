@@ -29,6 +29,11 @@ The verifier checks:
 - the GUI `tsconfig.json` extends the host GUI tsconfig;
 - a shared pure library, when present, is self-contained and has no host
   globals;
+- the entry/module format is consistent: `.js`/`.jsx` entries use CommonJS
+  (no ESM `import`/`export`) and do not leave `.ts`/`.tsx` files that the host
+  would ignore; `.ts`/`.tsx` entries are accepted as zero-build TS/TSX;
+- the target contract/version is checked against features used (do not rely
+  on dev-only contract 1.22 APIs on a 1.21/2.6.3 host);
 - RPC contracts exist and a version RPC is present (otherwise a warning).
 
 ## Typing and builds
@@ -43,10 +48,16 @@ The verifier checks:
   `@opencode/plugin/tui/context`, `@opencode/theme`, `@opentui/core`,
   `@opentui/solid`, `solid-js`. Do not add `@opencode/plugin/gui`.
 - Preserve the staging-directory swap if the plugin service watches `dist`.
+- Preserve existing generated build outputs such as `dist/server.js`,
+  `dist/tui.js` and declarations when the package exports/build already use
+  them; only remove legacy GUI artefacts (`dist/gui-experimental.cjs`).
 - Keep custom build outputs/assets/scripts (for example generated runtime files
   or extra package directories) and verify them in `check:tarball`.
 - Update `check-package` for the repository's actual export map; do not assume
   the standard template entries or file names.
+- If a layout reorganisation was accepted as an optional phase, update every
+  export, tsconfig/build path and test together and document the new dependency
+  direction; otherwise keep the existing source layout.
 
 ## Host and CI compatibility
 
@@ -110,6 +121,9 @@ was not tested.
 - Bump `package.json` and `plugin.toml` versions together.
 - Validate the last legacy release against an OpenCode `<2.6` host (or reuse
   existing CI evidence) before freezing its pin.
+- Bump the migration release and its documentation; do not advertise 2.5 +
+  2.6 dual GUI support because one `./gui-experimental` target cannot serve
+  both formats.
 - Run the full pre-release checklist, build a draft release without publishing,
   and let a human approve publication.
 - Do not publish or tag without explicit authorization.

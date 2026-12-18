@@ -23,6 +23,51 @@ The consequence: Psychoscript code **cannot** import a file outside the
 manifest folder, an npm package, `@opencode/client`, `effect`, `solid-js`, or
 `@opencode/plugin/rpc`.
 
+## GUI module formats and the 2.6.3 docs/schema mismatch
+
+OpenCode's GUI docs page and `plugin.schema.json` have lagged behind the
+runtime. In the 2.6.3 release:
+
+- The GUI docs page and package JSON schema still describe "CommonJS
+  JavaScript" and an `entry` pattern of `.js` (default `init.js`).
+- The 2.6.3 runtime source accepts `.js`, `.jsx`, `.ts` and `.tsx` entry and
+  sibling modules. The default entry search includes `init.js`, `init.ts`,
+  `init.tsx` and `init.jsx`.
+- The official `new-plugin.mjs` in the 2.6.3 repo has `--tsx` and writes
+  `entry = "init.tsx"`. Newer development docs describe zero-build
+  TypeScript/JSX/TSX and optional esbuild bundles.
+- `plugin.schema.json` may still show an editor warning for a `.tsx` entry;
+  that is a schema-docs lag, not proof that the runtime rejects it.
+
+Module rules:
+
+| Module | Runtime format |
+|---|---|
+| `.js` | CommonJS only (`require` / `module.exports`); ESM `import`/`export` does not load |
+| `.jsx` | CommonJS-style JSX (same restriction as `.js`) |
+| `.ts` | Zero-build TypeScript; ESM `import`/`export` or CommonJS |
+| `.tsx` | Zero-build TypeScript + JSX (`__rune_jsx` / `__rune_frag`); ESM or CommonJS |
+
+Entry selection matters:
+
+- If `entry` is `.js` or `.jsx`, the host keeps only `.js`/`.jsx` scripts
+  from that folder (`*.ts`/`*.tsx` files are ignored).
+- If `entry` is `.ts` or `.tsx`, the host loads all supported script types in
+  the folder.
+- Check the target host version rather than assuming the stale GUI docs are
+  authoritative. In doubt, test with `opencode-desktop --plugin-dir <folder>
+  --plugin-index` or load a tiny plugin and inspect the result.
+
+Pin the contract the target host actually implements (2.6.3 is contract 1.21).
+Features documented only in development docs (for example contract 1.22
+widgets/services) are not available on an earlier contract.
+
+Optional bundling: if the GUI needs third-party npm code, the development docs
+describe bundling to `gui/init.js` with `esbuild --bundle --format=cjs`,
+keeping `@opencode/*`/`@rune/*` external, targeting ES2021 and avoiding
+unsupported symbols/proxies/large files. This is an optional build strategy,
+not the default; zero-build `.ts`/`.tsx` is simpler for local/shared code.
+
 ## Package parts
 
 A plugin package can expose several parts from the same npm package:
@@ -52,15 +97,17 @@ be reachable from inside that folder. Choose one of these strategies.
 
 ### Strategy A — move the pure kernel into the GUI folder (single source)
 
-Recommended when the shared pure code is substantial and must not be
-duplicated.
+Recommended default when the shared pure code is substantial and the target
+host supports zero-build `.ts`/`.tsx` (2.6.3 runtime and scaffold do). Do not
+convert pure TypeScript to CommonJS or hand-write `.d.ts` copies just because
+the GUI docs page still says CommonJS; verify the target host first.
 
 ```text
 <plugin>/
 ├── gui/                       # manifest folder (name configurable)
 │   ├── plugin.toml
-│   ├── init.tsx
-│   └── lib/                   # pure kernel imported by GUI, TUI and server
+│   ├── init.tsx               # or init.ts if JSX is not needed
+│   └── lib/                   # pure TS kernel imported by GUI, TUI and server
 │       ├── core.ts
 │       ├── formatting.ts
 │       └── contracts.ts
@@ -75,23 +122,27 @@ duplicated.
   or `process`.
 - Add a guard test or package check that rejects forbidden imports in the pure
   library.
-- If you also want a neutral folder name, name the folder `plugin/` or
-  `desktop/` and point the export there. The folder name does not affect the
-  host.
+- If the target host is genuinely restricted to CommonJS `.js`, do not assume
+  the same `.ts` files are importable by both server/TUI (the package may be
+  `"type": "module"`); document the interop/format decision and verify it.
+  Prefer testing the TS/TSX-capable host path before choosing a CommonJS-only
+  workaround.
 
 Use a clean name for the folder only if the package already uses a
 non-GUI-specific folder convention; otherwise `gui/` is clear for readers.
 
 ### Strategy B — keep the source in its existing tree and generate a clean copy
 
-Useful when `src/` is the established single source of truth and moving files
-is undesirable.
+Fallback only when the user/repository requires keeping `src/` as the canonical
+single source, or when the target host demonstrably cannot load shared TS
+modules. Do not choose B just because the package uses ESM, because `src/`
+exists, or because an outdated GUI docs page says CommonJS.
 
 ```text
 <plugin>/
 ├── gui/
 │   ├── plugin.toml
-│   ├── init.tsx
+│   ├── init.tsx               # or init.js if the host requires CJS
 │   └── lib/                   # generated or synchronised copy
 ├── src/
 │   ├── shared/core.ts         # canonical pure source
@@ -99,6 +150,8 @@ is undesirable.
 └── scripts/sync-gui-lib.mjs   # copy + --check mode
 ```
 
+- Generate the copy in the module format the target host supports; do not
+  hardcode CommonJS unless the host really requires it.
 - Copy only a self-contained pure set whose relative imports stay inside the
   copied tree.
 - Run the sync before `typecheck`, `test`, `build` and packaging, and add a
@@ -130,11 +183,17 @@ labels drift silently and make TUI and Desktop disagree.
 
 1. GUI does not import any server/TUI module → simple `gui/` folder; no shared
    kernel work.
-2. GUI imports pure modules that server/TUI also use → Strategy A by default;
-   Strategy B if the repository explicitly keeps its source tree in place.
-3. GUI only imports a few tiny helpers and moving is disproportionate → extract
+2. GUI imports pure modules that server/TUI also use → **Strategy A by
+   default** when the target host supports TS/TSX. Choose Strategy B only if
+   the user/repository requires keeping the existing source tree canonical or
+   the target host demonstrably cannot load shared TS modules; Strategy C only
+   after a host test.
+3. Do not choose B merely because the package is `"type": "module"` or because
+   the GUI docs/schema claims CommonJS-only. Verify the runtime support on the
+   target host first.
+4. GUI only imports a few tiny helpers and moving is disproportionate → extract
    a small pure module into `gui/lib` rather than copying whole files.
-4. Never duplicate domain logic between surfaces.
+5. Never duplicate domain logic between surfaces.
 
 ## Contract types and `Rpc.define`
 
@@ -172,9 +231,46 @@ the plugin repository:
 - the purity rule for that folder and the check that enforces it;
 - which files are contract declarations and which are host bindings.
 
-## Do not force a reorganisation
+## Optional layout reorganisation (propose, do not force)
 
-Splitting `server/`, `tui/` and `protocol/` into new folders is an optional
-repository refactor, not a 2.6 requirement. Keep the existing tree unless the
-shared-code strategy or the user explicitly asks for a reorganisation. Keep
-the migration diff reviewable.
+Preserve the existing source layout by default. Splitting `server/`, `tui/`
+and contract bindings into separate folders is **not** a 2.6 requirement and
+must not happen silently.
+
+Offer it to the user as an optional or separate additional phase when the
+plugin is hybrid (server + TUI + Desktop) and Psychoscript's dependency
+boundaries make the current layout unclear. Explain the benefit: it makes the
+allowed dependency direction explicit (server/TUI can import the pure
+`gui/lib` kernel; the GUI can never import server/TUI code) and reduces
+accidental coupling. Explain the cost: a larger refactor/diff touching imports,
+exports, tsconfigs, build entries and tests. Only execute it when the user
+accepts.
+
+Generic optional shape:
+
+```text
+<plugin>/
+├── gui/                           # manifest folder + Psychoscript GUI
+│   ├── plugin.toml
+│   ├── init.tsx
+│   └── lib/                       # pure kernel shared by all surfaces
+├── server/                        # server entry, RPC implementations, worker
+├── tui/                           # TUI entry, panels, TUI-only clients
+├── protocol/                      # optional host-bound RPC bindings/shared types
+├── scripts/
+├── test/
+└── package.json                   # exports updated to the new paths
+```
+
+`protocol/` remains optional; it is only a home for host-bound `Rpc.define`
+bindings/contracts shared by server and TUI. Do not create it automatically.
+
+## Preserve existing build outputs
+
+Do not confuse source layout with generated build output. If the existing
+package exports or build scripts use `dist/` (for example `dist/server.js`,
+`dist/tui.js` and declaration files), preserve it and its staging/ignored
+treatment. Remove only the legacy GUI artefacts (`dist/gui-experimental.cjs`,
+Vite config/build step). The migration must not introduce, rename or delete
+existing runtime build output paths unless the user requests it as part of a
+separate refactor.

@@ -41,11 +41,15 @@ cross-platform Node ESM and never modify the plugin repository.
 2. **No dual GUI.** The migrated release supports OpenCode 2.6+ with the
    Psychoscript GUI. The last 2.5 release is frozen and documented with an exact
    install pin; do not keep the legacy `.cjs` GUI in the migrated package.
-3. **Preserve existing parts.** Keep the server, TUI, RPC, settings, debug,
-   storage and data formats that the plugin already has. Do not invent a TUI
-   where there was none, and do not remove a part that existed. A repository
-   reorganisation (splitting server/TUI folders, renaming trees) is optional
-   and separate from the migration.
+   One `./gui-experimental` target cannot serve both 2.5 (`.cjs`/`.js`) and 2.6
+   (`plugin.toml`); do not attempt conditional exports or a bridge. `engines`
+   is not host-version package selection: users pin the legacy release on
+   `<2.6`.
+3. **Preserve existing parts and layout.** Keep the server, TUI, RPC, settings,
+   debug, storage and data formats that the plugin already has. Do not invent a
+   TUI where there was none, and do not remove a part that existed. Keep the
+   existing source tree by default; splitting `server/`/`tui/` is an optional
+   phase to propose to the user (see the layout reference).
 4. **GUI confinement.** The Desktop loads the folder containing `plugin.toml`
    and imports only files inside that folder (plus `@opencode/plugin`,
    `@opencode/ui` and documented runtime helpers). `./gui-experimental` is the
@@ -65,10 +69,12 @@ cross-platform Node ESM and never modify the plugin repository.
    Do not create a separate protocol folder by default. Provide the installed
    version to the GUI through an RPC; never hardcode it, and keep
    `plugin.toml` `version` equal to `package.json`.
-8. **Preserve build customisations.** Remove only the legacy GUI build
-   (Vite/CJS). Keep custom build steps, extra assets, generated files and
-   plugin-specific scripts; adapt them rather than replacing the build with a
-   template.
+8. **Preserve build customisations and outputs.** Remove only the legacy GUI
+   build (Vite/CJS). Keep custom build steps, extra assets, plugin-specific
+   scripts and existing generated outputs such as `dist/server.js`/
+   `dist/tui.js` when the package exports use them; adapt rather than replacing
+   the build with a template. Never delete `dist/` wholesale unless the plugin
+   has no exports/build depending on it.
 9. **Verify and document.** Run the verification script, typechecks, tests,
    build and package checks; update requirements, compatibility pin, release
    notes and docs. Never publish or tag without explicit authorization.
@@ -102,15 +108,24 @@ Read `references/layout-and-shared-code.md`.
 
 - No shared pure code → create the manifest folder (default `gui/`) with
   `plugin.toml`, entry file, locales/icons and GUI modules.
-- Shared pure code → choose Strategy A (move the pure kernel into the manifest
-  folder, e.g. `gui/lib/`, and import it from server/TUI), Strategy B
-  (synchronise a generated copy with a check), or Strategy C only after a host
-  test. Do not choose by hand-duplication.
+- Shared pure code → **Strategy A is the default** when the target host
+  supports `.ts`/`.tsx` (2.6.3 runtime/scaffold do): move the pure kernel into
+  the manifest folder (e.g. `gui/lib/*.ts`) and import it from server/TUI.
+  Use Strategy B only if the user/repo requires keeping the existing source
+  tree canonical or the target host demonstrably cannot load shared TS modules;
+  generated copies must use the format the host accepts (do not blindly assume
+  CommonJS). Use Strategy C only after a host test.
+- Do not choose Strategy B merely because the package is `"type": "module"` or
+  because the GUI docs/schema still says CommonJS `.js`; verify the target
+  host runtime and contract first (2.6.3 runtime accepts TS/TSX; 2.6.3 schema/
+  docs lag).
 - Keep pure RPC contract data importable by the GUI; bind it with
   `Rpc.define(...)` separately in the server and TUI, and call it through
   `Server.RpcAsync`/`Server.OnEvent` from the GUI.
-- Only split/rename existing folders if the user asks or the shared-code
-  strategy requires it.
+- After the strategy choice, **offer the optional layout reorganisation phase**
+  to the user: splitting `src/` into `server/`, `tui/` and optional `protocol/`
+  makes the Psychoscript dependency boundary clearer and reduces accidental
+  coupling, but is a separate refactor. Only perform it if the user accepts.
 
 ### Phase 2 — Package, build and CI updates
 
@@ -125,6 +140,11 @@ Read `references/layout-and-shared-code.md`.
 - Add `<manifest-dir>/tsconfig.json` extending
   `@opencode/plugin/gui-experimental/tsconfig.json`; keep the GUI out of the
   root server/TUI tsconfig and typecheck both programs.
+- Choose the entry/module format against the target host: use `init.tsx` (or
+  `init.ts`) for zero-build TS/TSX when supported; use `init.js` CommonJS only
+  when the target truly requires it (`.js`/`.jsx` are CommonJS-only and host
+  only keeps `.js`/`.jsx` siblings for a JS entry). Pin `contract` to the
+  target host (2.6.3 is 1.21); do not use dev-only contract 1.22 APIs.
 - Update `check-package.ts`, `check-tarball.ts` and CI paths for the new layout;
   set the minimum host job to 2.6.0 (or the chosen minimum) and keep the latest
   stable host job. Preserve host Bun/SDK resolution and lockfile freezing.
@@ -156,7 +176,11 @@ Read `references/2.5-to-2.6-mapping.md` and
   plain data; add `[[stores]]`.
 - Delete legacy GUI files (`src/gui.tsx`, old GUI components/CSS, `debug-section`
   if GUI-only, vite config, `tsconfig.gui.json`). Check no legacy imports
-  remain.
+  remain. If the 2.6.3 host is being used with TS/TSX, prefer `init.tsx` and
+  pure TS modules over converting shared code to CommonJS/`.d.ts` copies.
+- Preserve existing non-GUI generated outputs (e.g. `dist/server.js`,
+  `dist/tui.js`, declarations) and custom scripts/assets; only remove the
+  legacy GUI bundle.
 
 ### Phase 4 — Server, TUI and RPC bridge
 
@@ -202,6 +226,18 @@ Read `references/validation.md`.
 
 - `./gui-experimental` is an export key, not a folder name; the target must be
   named `plugin.toml`. The manifest folder can be `gui/` or another name.
+- The 2.6.3 GUI docs page/schema still says CommonJS `.js`, but the 2.6.3
+  runtime and scaffolder also accept zero-build `.ts`/`.tsx`. Verify the
+  target host; do not recommend Strategy B or convert shared TS to CommonJS
+  based only on the outdated docs. `.js`/`.jsx` are CommonJS-only; `.ts`/`.tsx`
+  may use ESM or CommonJS. A JS entry only loads JS/JSX siblings.
+- No single `./gui-experimental` target supports both 2.5 and 2.6 GUI; freeze
+  the last legacy release for `<2.6`, require `>=2.6` for the migrated line,
+  and do not use conditional exports/bridges or dev-only 1.22 APIs on 2.6.3.
+- Existing build outputs (e.g. `dist/server.js`, `dist/tui.js`) that package
+  exports/build already use are preserved; remove only the legacy GUI bundle.
+  Splitting `src/` into `server/`/`tui/` is an optional phase for the user to
+  approve, not an automatic migration step.
 - The host reads and hashes every file in the manifest folder, including files
   you did not intend as GUI modules. Keep server/TUI outside it unless using a
   deliberate shared-code strategy.
@@ -245,12 +281,16 @@ Read `references/validation.md`.
 
 - [ ] Audit run and portability gate clear (or blockers explicitly decided and
       recorded).
-- [ ] Shared pure logic has one source; shared folder rationale documented and
-      purity guarded if applicable.
+- [ ] Shared pure logic has one source; Strategy A by default (not B without
+      cause); shared folder rationale documented and purity guarded if
+      applicable; optional `server/`/`tui/` layout phase proposed to user.
+- [ ] Existing build outputs such as `dist/server.js`/`dist/tui.js` preserved;
+      only legacy GUI build artefacts removed.
 - [ ] `exports["./gui-experimental"]` points to an existing `plugin.toml`;
       `files` includes the GUI folder; no Vite/CJS/Solid GUI artifacts remain.
 - [ ] `plugin.toml`: id, synced version, valid contract, entry, capabilities,
-      `[[stores]]`.
+      `[[stores]]`; entry format matches the target host rules (`.js` CJS vs
+      `.ts`/`.tsx` zero-build) and no dev-only APIs beyond the target contract.
 - [ ] GUI folder self-contained: no CSS/DOM, no forbidden imports, valid
       locales/icons and `tsconfig.json` extending the host GUI tsconfig.
 - [ ] UI surfaces migrated (settings, panels/slots/badges/menus as present);

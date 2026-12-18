@@ -297,6 +297,12 @@ if (manifestText !== "") {
   for (const cap of capabilities) if (!knownCaps.has(cap)) fail("manifest.capability", `unknown capability in plugin.toml: ${cap}`, manifestPath)
   const storeMatches = [...manifestText.matchAll(/\[\[stores\]\][\s\S]*?name\s*=\s*"([^"]+)"/g)].map((m) => m[1])
   const storedNames = storeMatches
+  const entryExt = entry === undefined ? "" : extname(entry).toLowerCase()
+  if (entryExt !== "" && !new Set([".js", ".jsx", ".ts", ".tsx"]).has(entryExt)) {
+    fail("manifest.entry-format", `unsupported GUI entry extension: ${entry} (expected .js, .jsx, .ts or .tsx)`, manifestPath)
+  } else if (entryExt === ".ts" || entryExt === ".tsx") {
+    pass("manifest.entry-format", `zero-build ${entryExt} GUI entry (TS/TSX; schema/docs may still mention .js)`)
+  }
 
   // --- GUI folder files ----------------------------------------------------
   const guiFiles = walk(guiDirAbs, toPosix(relative(root, guiDirAbs)), 0, new Set([".git", "node_modules"]))
@@ -316,7 +322,13 @@ if (manifestText !== "") {
     }
     if (!SCRIPT_EXTS.has(ext) || rel.endsWith(".d.ts")) continue
     guiScripts.push(rel)
+    if ((entryExt === ".js" || entryExt === ".jsx") && (ext === ".ts" || ext === ".tsx")) {
+      fail("gui.entry-ts-ignored", `TS/TSX module present with a JS entry; the host loads only .js/.jsx siblings when entry is ${entry}`, rel)
+    }
     const text = readText(rel)
+    if ((ext === ".js" || ext === ".jsx") && /(^|\n)\s*(?:import\s+(?!\()|export\s+(?:default|const|let|var|function|class|async|\{|\*))/.test(text)) {
+      fail("gui.esm-in-js", `${ext} files in the GUI must be CommonJS; ESM import/export does not load`, rel)
+    }
     if (/\bServer\.(?:RpcAsync|PairAsync)\b|\bServer\.RequestAsync\s*\(\s*["'](?:POST|PUT|PATCH|DELETE)["']|\bComposer\.SendAttachment\b/.test(text)) {
       guiUsesRpcAsync = true
     }
@@ -327,7 +339,7 @@ if (manifestText !== "") {
       fail("gui.dom-api", "DOM/browser API used inside the Psychoscript GUI", rel)
     }
     if (ext === ".tsx" || ext === ".jsx") {
-      const match = /<(div|span|pre|button|input|select|textarea|label|img|a|ul|ol|li|p|section|article|header|footer|main|nav|table|thead|tbody|tr|td|th|svg|canvas|iframe|style)\b/.exec(text)
+      const match = /<(div|span|pre|input|textarea|label|img|a|ul|ol|li|p|section|article|header|footer|main|nav|table|thead|tbody|tr|td|th|svg|canvas|iframe|style)\b/.exec(text)
       if (match) warn("gui.dom-markup", `DOM markup <${match[1]}> used inside the Psychoscript GUI; rewrite with ui.* nodes`, rel)
     }
     if (/:has\s*\(|\[data-component\s*=\s*["'](?:settings-row|settings-list|settings-section|settings-page|select-v2|session-[^"']*|titlebar)[^"']*["']|\[data-slot\s*=\s*["'](?:settings-row[^"']*|session-[^"']*|titlebar[^"']*)[^"']*["']/.test(text)) {
