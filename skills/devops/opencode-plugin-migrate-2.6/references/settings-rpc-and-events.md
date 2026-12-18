@@ -228,6 +228,13 @@ The common GUI checks are:
   Subscribe once with `{ server: "*" }` and filter `event.serverId` when the
   plugin follows multiple servers; avoid re-calling `OnEvent` on every
   reconnect/server switch.
+- The server half runs once per open location. `ctx.event.subscribe` can
+  deliver a location event to every instance, even though storage is shared.
+  For listeners with side effects (approval mirrors, counters, cleanup), compare
+  `event.location` (`directory` and `workspaceID`) with `ctx.location` before
+  acting, and verify the session's location when `event.location` is absent.
+  Keep in-memory locks/maps per instance in mind: they do not serialize writes
+  from another location instance.
 - `Server.Resource(path, version, items?, options?)` is a cached GET read that
   is safe inside render. Include its `generation` in the surrounding memo
   version.
@@ -235,6 +242,10 @@ The common GUI checks are:
   body, { server?, directory?, timeout? })`. Use `server` when reading a
   session that belongs to another server; the default is the window's active
   server.
+- Raw HTTP route payloads may be wrapped (`{ location, data }`, `{ data }`)
+  and location-scoped unlike SDK results; centralise route-specific unwrapping
+  and pass `directory` only for workspace/location-scoped routes (see
+  `2.5-to-2.6-mapping.md`).
 - For server RPC calls from event handlers use `Server.RpcAsync(rpcId, method,
   input, { server?, directory? })`.
 - Filter `Server.OnEvent` payloads by `event.serverId` when the host supplies

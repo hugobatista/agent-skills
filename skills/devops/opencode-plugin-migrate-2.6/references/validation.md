@@ -63,6 +63,11 @@ The verifier checks:
   `module.exports` (no top-level ESM export).
 - Update `check-package` for the repository's actual export map; do not assume
   the standard template entries or file names.
+- When shared pure modules live inside the manifest folder outside the
+  server/TUI declaration root, configure declaration emit to include them (for
+  example with a repository-root `rootDir` or explicit include) and assert the
+  mirrored `.d.ts` paths exist in `check:package` and the tarball; exported
+  types must resolve inside the published package.
 - If a layout reorganisation was accepted as an optional phase, update every
   export, tsconfig/build path and test together and document the new dependency
   direction; otherwise keep the existing source layout.
@@ -73,6 +78,9 @@ Cover the migration-specific failure modes with unit tests or fixtures:
 
 - entry export guard: assert the entry assigns `module.exports` and has no
   top-level ESM `export`; repeat the check in `check:package`;
+- test log isolation: tests that exercise warning/error paths must redirect
+  the debug log state directory to a temp path and verify no lines are appended
+  to the real user log;
 - settings sync races: failed save with a newer pending edit, stale refresh
   resolving after a newer save, server switch cancelling a pending timer and
   discarding in-flight saves/resets, remote events filtered by `serverId`, and
@@ -97,9 +105,11 @@ Install the matching `@opencode/plugin`/`@opencode/theme` SDK in CI with
 
 - CI `paths` include the GUI folder (`gui/**` or the manifest folder) and
   exclude removed Vite config files.
-- Minimum-host job uses the oldest supported 2.6 version (for example 2.6.0)
-  when the plugin supports the whole 2.6 line; the main job uses the newest
-  stable (2.6.x).
+- Minimum-host job uses the oldest supported 2.6 version (for example 2.6.0
+  when the plugin supports the whole 2.6 line, or 2.6.3 when it needs contract
+  1.21 features); keep `engines.opencode`, peers, README, CI minimum and
+  release notes on that same version. The main job uses the newest stable
+  (2.6.x).
 - Keep the lockfile frozen with `bun install --frozen-lockfile`.
 - Do not add the host SDK overlay to publish/release workflows, where the SDK
   must stay external to the artifact.
@@ -123,6 +133,19 @@ Install the matching `@opencode/plugin`/`@opencode/theme` SDK in CI with
   calls to plugin RPCs may need `location[directory]=<plugin-dir>`; without it
   the server can answer `rpc.unavailable`. Read responses as wrapped in
   `settings-rpc-and-events.md`.
+- When no Desktop binary is available, build a throwaway mock host outside the
+  repo that imports the real GUI entry with fake services, signals, tasks, RPC
+  and HTTP responses. Exercise every render branch, event, failure retry and
+  server-switch race; use it to catch runtime state bugs that static checks miss,
+  but still state that visual, trust-prompt and live host HTTP checks remain
+  manual.
+  Load the entry through the host's real `module.exports.__half` path; do
+  not unwrap a `default` export, because that hides the `export default` entry
+  bug that prevents the host from starting the GUI.
+- After restarting the service, inspect the current host log and the plugin's
+  debug log for post-restart load errors or unexpected warnings. Stale
+  pre-reload `ENOENT` or invalid-entry warnings are historical, not proof of a
+  current failure; confirm the plugin's server/TUI/manifest paths load cleanly.
 - When validating against an already-running 2.6 host after the migration
   changed `package.json` `exports` or the GUI target, restart the background
   service (`opencode service restart`, or stop/start the service/app) before
@@ -154,8 +177,9 @@ was not tested.
 
 ## Documentation checklist
 
-- README/requirements: OpenCode `>=2.6.0` (or the chosen minimum) and OpenCode
-  Desktop 2.6+ for the GUI.
+- README/requirements: the chosen minimum OpenCode version (for example
+  `>=2.6.0`, or `>=2.6.3` when contract 1.21 features are required) and the
+  matching Desktop minimum for the GUI.
 - Compatibility table: last legacy release for OpenCode `<2.6` with the exact
   install pin (`<package>@<version>`); migrated line requires OpenCode `>=2.6`.
 - Release notes: state the breaking GUI change and the requirement change.
@@ -192,4 +216,9 @@ was not tested.
   both formats.
 - Run the full pre-release checklist, build a draft release without publishing,
   and let a human approve publication.
+- If migration moved declarations into subdirectories, check any release
+  workflow that uploads `dist/*`: directories fail and duplicate basenames
+  collide. Stage flattened unique names or a dist archive, and make a retry
+  reuse an existing draft branch/release (`fetch-depth: 0` plus
+  `gh release upload --clobber`) without modifying a published release.
 - Do not publish or tag without explicit authorization.

@@ -232,7 +232,9 @@ the baseline tree before asking anything.
 ### Phase 2 — Package, build and CI updates
 
 - Update SDK dependencies to 2.6.x (resolve a pinned host version when asked
-  or use the latest stable release), `engines.opencode`/peers to `>=2.6.0`,
+  or use the latest stable release), set `engines.opencode`/peers to the
+  minimum host actually required (for example `>=2.6.3` when using contract
+  1.21/2.6.3 features; do not lower docs/CI to `>=2.6.0` without checking),
   and remove legacy GUI dependencies (`@opencode/plugin/gui`, Vite and its
   Solid plugin; remove test-only DOM helpers if no longer used).
 - Point `exports["./gui-experimental"]` at `<manifest-dir>/plugin.toml`; add
@@ -253,8 +255,8 @@ the baseline tree before asking anything.
   Pin `contract` to the target host (2.6.3 is 1.21); do not use dev-only
   contract 1.22 APIs.
 - Update `check-package.ts`, `check-tarball.ts` and CI paths for the new layout;
-  set the minimum host job to 2.6.0 (or the chosen minimum) and keep the latest
-  stable host job. Preserve host Bun/SDK resolution and lockfile freezing.
+  set the minimum host job to the chosen minimum (for example 2.6.3 when using
+  contract 1.21 APIs) and keep the latest stable host job. Preserve host Bun/SDK resolution and lockfile freezing.
 
 ### Phase 3 — Port the GUI to Psychoscript
 
@@ -409,6 +411,19 @@ Read `references/validation.md`.
   `editor.Changed`, and guard echo when setting text from server updates. Give
   fields inside `settingsRow` a numeric `w`, not `w="full"`, which can collapse
   the shrink-wrapped control to its padding.
+- `ctx.Add*` decodes a contribution spec once. Replace legacy
+  `ctx.add(Kind, () => spec | undefined)` factories with `enabled`/`hidden`/
+  `when` callbacks, and withdraw and re-add a contribution when static labels
+  or spec data must change; `Contribution.Refresh()` re-runs render/list/show
+  callbacks, not the decoded fields.
+- Raw host HTTP route responses can be wrapped (`{ location, data }`,
+  `{ data }`) and location-scoped, unlike SDK client return values. Centralise
+  route-specific unwrapping and pass `{ server, directory }` only where the
+  route expects it (see `settings-rpc-and-events.md`).
+- Manual caches replacing host collections or SDK latest-read helpers need a
+  freshness and failure policy based on the last attempt: keep the last good
+  value on errors or empty malformed lists, update the attempt timestamp before
+  notifying renders, and key workspace data by server plus directory.
 - `Server.RpcAsync` and mutating requests need `server-write`; declare only
   capabilities actually used.
 - `Server.RpcAsync` returns an HTTP-like response (`ok`, `status`, `json`,
@@ -423,6 +438,24 @@ Read `references/validation.md`.
   old epoch. Keep pending counters per epoch so an old server does not block
   the new one; reset busy flags and apply the same generation guard to every
   async action.
+- The server half is instantiated once per open location, while storage and
+  RPC registrations are shared. `ctx.event.subscribe` can deliver the same
+  `permission.*`, `session.deleted` or similar event to every instance. Filter
+  side-effecting listeners by `event.location` (`directory` and `workspaceID`)
+  against `ctx.location`, and double-check the session location when
+  `event.location` is missing. Otherwise one event triggers duplicate writes and
+  notifications plus cross-instance read-modify-write races because in-memory
+  locks are per instance. Log a mutation only after the state actually changed.
+- Tests that intentionally trigger debug-log warning or error paths must point
+  the plugin state directory at a temporary path (`XDG_STATE_HOME` plus
+  `HOME`/`USERPROFILE`/`LOCALAPPDATA` fallbacks) and restore it afterwards.
+  Otherwise every test run appends to the developer's real plugin log.
+- If a release workflow uploads `dist/*` as release assets, nested declaration
+  output breaks it: `gh release create` rejects directories and basenames such
+  as `index.d.ts` versus `server/index.d.ts` collide. Stage files under unique
+  flattened names or archive `dist/`, and make draft dispatch retry-safe
+  (`git checkout -B` with full checkout history and `gh release upload
+  --clobber` for an existing draft, refusing published releases).
 - A capability declared in `plugin.toml` without README documentation is
   incomplete: the Desktop trust prompt asks for each declared capability, and
   users must be able to read what it grants, why it is needed, that approval is
