@@ -107,6 +107,9 @@ API/CSS host selectors/effect stores → blocker**.
 Migration audit — <package>@<version>
 Portability gate: BLOCKED / CLEAR
 
+Git branch: <branch> (dedicated / default / unrelated / detached)
+Branch action: reuse / propose feat/<plugin-slug>[-2.6] after approval
+
 Blockers:
 - <kind> — <file>:<line>: <evidence>
   Impact: <what feature/behaviour is affected>

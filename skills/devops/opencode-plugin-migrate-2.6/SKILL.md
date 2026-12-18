@@ -25,6 +25,7 @@ a new 2.6 plugin, use the `opencode-plugin` skill instead.
 | Bun | `bun --version` | Install Bun |
 | OpenCode >= 2.6 for validation | `opencode --version` | Install OpenCode 2.6.x (or note that only static checks can run now) |
 | Git repository with a clean baseline | `git status --short` | Ask the user how to proceed |
+| Dedicated topic branch (or approved new branch) | `git branch --show-current` and branch preflight | Propose a branch; do not edit the default branch |
 | Plugin package | `test -f package.json` in the target | Pass the correct plugin folder |
 | `gh` only if resolving the latest host release | `gh --version` | Use an explicit host version instead |
 
@@ -84,8 +85,8 @@ cross-platform Node ESM and never modify the plugin repository.
 ### Explain before asking
 
 The references explain the new model to the agent; the **user has not seen
-them**. Before presenting a migration plan or asking any question about
-strategies, layout or module format, put a short explanation in the
+them**. Before presenting a migration plan or asking any question about the
+branch, strategies, layout or module format, put a short explanation in the
 conversation:
 
 1. **Why a decision is needed.** OpenCode 2.6 Desktop loads the GUI from the
@@ -109,7 +110,9 @@ conversation:
 4. Only after that, ask a decision question if one is genuinely needed. A
    `question` tool prompt must be self-contained: repeat the context,
    baseline recommendation and tradeoff in the question text, not just a bare
-   "do you want option X?".
+   "do you want option X?". A branch proposal must include the current and
+   default branches, why isolation is recommended, any dirty files, the
+   proposed branch name and command.
 5. **The optional `src/ → server/ + tui/` layout reorganisation is a later,
    separate offer.** First present the baseline plan (keep existing `src/` and
    move only the shared pure kernel into `<manifest-dir>/lib`). Then, if
@@ -118,6 +121,38 @@ conversation:
    ask whether the user wants it as an additional phase. Never open with this
    question before explaining the shared-code problem and strategies; never
    apply it without explicit acceptance.
+
+### Git branch preflight
+
+Run this before the audit or any edit; keep it read-only:
+
+```sh
+git rev-parse --is-inside-work-tree
+git branch --show-current
+git status --short
+git symbolic-ref --quiet --short refs/remotes/origin/HEAD
+```
+
+If `origin/HEAD` is absent, resolve the default branch from the remote/default
+convention (`main`/`master`). Do not fetch or modify refs during preflight.
+
+- **Dedicated topic branch:** a non-default, non-detached branch whose name or
+  commits relate to this migration (package/plugin slug, `2.6`, migration,
+  Psychoscript or GUI). State the branch in the report and continue.
+- **Default branch or detached HEAD:** do not edit. Propose a dedicated branch
+  before making changes.
+- **Unrelated non-default branch:** do not assume it should be reused and do
+  not switch silently. Ask whether to use it or create a dedicated branch.
+- **Dirty working tree:** never create/switch branches, stash, rebase or
+  checkout automatically. Report `git status --short` and ask how to proceed.
+
+Follow the repository's existing branch naming convention when evident.
+Otherwise derive `<plugin-slug>` from the package name (scope stripped,
+lowercase slug) and suggest `feat/<plugin-slug>` or `feat/<plugin-slug>-2.6`
+to avoid collisions. Check local and remote branch names; if the name is
+taken, propose another instead of reusing it. Ask for explicit approval of the
+self-contained proposal (`git switch -c <branch>`) before creating or
+switching. Never commit, push, fetch or rebase as part of the preflight.
 
 ### Phase 0 — Audit and portability gate
 
@@ -135,7 +170,8 @@ covering:
   dialogs, toasts, styles, stores, icons, i18n);
 - blockers, adaptations and shared pure modules reachable from the GUI;
 - existing RPCs, settings storage, debug RPC and version source;
-- custom build outputs/assets to preserve.
+- custom build outputs/assets to preserve;
+- current branch state and any proposed new branch from the preflight.
 
 Read `references/portability-and-blockers.md`. If blockers exist, stop after
 the report and ask the user how to proceed. Do not start the port yet.
@@ -267,6 +303,9 @@ Read `references/validation.md`.
 
 ## Pitfalls
 
+- Do not start editing on the default branch or switch branches over a dirty
+  tree. Run the branch preflight, reuse a genuinely dedicated topic branch or
+  create a proposed branch only after explicit approval.
 - `./gui-experimental` is an export key, not a folder name; the target must be
   named `plugin.toml`. The manifest folder can be `gui/` or another name.
 - The 2.6.3 GUI docs page/schema still says CommonJS `.js`, but the 2.6.3
@@ -322,6 +361,8 @@ Read `references/validation.md`.
 
 ## Done checklist
 
+- [ ] Branch preflight done: dedicated topic branch reused, or new branch
+      created with explicit approval; no switch/stash over a dirty tree.
 - [ ] Audit run and portability gate clear (or blockers explicitly decided and
       recorded).
 - [ ] Shared pure logic has one source; Strategy A by default (not B without
