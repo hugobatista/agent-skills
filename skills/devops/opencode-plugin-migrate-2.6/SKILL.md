@@ -288,6 +288,12 @@ Read `references/2.5-to-2.6-mapping.md` and
   with `Server.RpcAsync`/`RequestAsync`/`Resource`/`OnEvent` and the host
   services (`Sessions`, `Servers`, `Models`, `Layout`, `Dialog`, `Toast`,
   `System`, `Theme`, `I18n`).
+- Respect the 250 ms Psychoscript slice. Never pass full stored records or
+  other multi-megabyte values into the GUI, and never run unbounded
+  serialisation, sanitisation or loops in a render callback. Return bounded
+  previews from server RPCs and pull expanded content in small chunks; keep
+  list/session resolution to one item (`Sessions.Routed`/`Sessions.Get`)
+  instead of scanning all sessions with `Sessions.List` during render.
 - Move icons to `<manifest-dir>/icons/*.svg` and translations to
   `<manifest-dir>/locales/en.json` (flat JSON). Use `I18n.T`.
 - Replace `Store.global(Schema, ...)` with `Store.Value`/`SessionValue` and
@@ -405,6 +411,17 @@ Read `references/validation.md`.
 - CSS files and CSS hacks against host internals do not exist in Psychoscript.
   Host-internal selectors and DOM manipulation are blockers, not quick
   rewrites.
+- Psychoscript aborts an entry that runs longer than 250 ms without awaiting
+  (`The program ran longer than 250ms without awaiting.`). A failed render
+  shows `Stopped drawing` and leaves the VM fatal, so every later redraw logs
+  the same warning until Reload or restart. Keep arbitrary-size data on the
+  server, stream bounded previews/chunks, bound string scans and never scan a
+  large host collection in render; one timeout is enough to kill the viewer.
+- Release Desktop builds do not hot-reload local GUI edits unless
+  `--plugin-hot` or a debug build is active. Saving files may update trust
+  metadata without replacing the running VM. Before interpreting a validation
+  result, Reload the plugin or restart the app/service and confirm the new code
+  is actually active.
 - `Store.global(Schema, ...)` is Effect-based legacy; Psychoscript stores plain
   JSON via `Store.Value` + `[[stores]]`.
 - `view.Memo` versions must include every state read by the render
@@ -524,6 +541,9 @@ Read `references/validation.md`.
 - [ ] Validated against an OpenCode 2.6.x host; Desktop trust prompt and GUI
       checked (or headless `--plugin-index` plus API/RPC checks when visual
       validation is unavailable); remote sidecar behaviour documented.
+- [ ] The largest real payload opens without `250ms without awaiting` /
+      `Stopped drawing` warnings, after confirming the release host loaded the
+      new code with a reload/restart.
 - [ ] README documents every requested capability/trust prompt (what it
       grants, why, hash re-approval, how to disable).
 - [ ] README documents the background-service cache/restart caveat for

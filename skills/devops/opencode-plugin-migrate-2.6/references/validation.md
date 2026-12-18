@@ -155,6 +155,18 @@ Install the matching `@opencode/plugin`/`@opencode/theme` SDK in CI with
   `ignoring invalid ./gui-experimental export` or
   `Unsupported ./gui-experimental target: .../dist/gui-experimental.cjs`. A
   fresh service process is the reliable check.
+- Release Desktop builds do not hot-reload local plugin files unless
+  `--plugin-hot` or a debug build is active. Saving files may only update the
+  trust metadata while the old VM keeps running. Reload the plugin in
+  Settings; if that is unavailable or the plugin stays fatal, restart the
+  app/service. Confirm the new code is active (for example a
+  `plugin <id>: reloaded` line or a new UI behavior) before judging a fix.
+- Exercise the largest real stored record the viewer can open and watch the
+  journal for `The program ran longer than 250ms without awaiting` and
+  `Stopped drawing`. Psychoscript makes a timed-out VM fatal: every later
+  redraw repeats the same warning even though the expensive work did not run
+  again, until Reload/restart. An absence of new warnings after a reload plus a
+  successful large-payload open is the meaningful check.
 - Confirm the plugin resolves through the host (`@opencode/plugin/host`
   `resolve` or the Desktop plugin inspector) to the `plugin.toml` manifest.
 - In Desktop, approve the trust prompt, open a session with the GUI and verify:
