@@ -26,7 +26,7 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export default plugin.defineWindow((ctx) => {
+module.exports = plugin.defineWindow((ctx) => {
   const Server = ctx.GetService("Server");
   const Toast = ctx.GetService("Toast");
   const Dialog = ctx.GetService("Dialog");

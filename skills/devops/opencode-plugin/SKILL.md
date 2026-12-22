@@ -281,7 +281,9 @@ Shared files in the new-plugin template:
 - `gui/plugin.toml` — Psychoscript manifest: `id`, `name`, `version`,
   `description`, `contract`, `entry = "init.tsx"` (see module-format rules
   above), `capabilities = ["server-write"]`, and `[[stores]]` if used.
-- `gui/init.tsx` — Desktop Psychoscript surface: `plugin.defineWindow`, a
+- `gui/init.tsx` — Desktop Psychoscript surface: assign
+  `module.exports = plugin.defineWindow(...)` (top-level ESM `export default`
+  is not readable by the 2.6 host, which reads `__half` on `module.exports`), a
   `ctx.AddSettingsPage` page (General/Debug/Reset/About; connection error with
   Retry), `ctx.AddCommand` with `Layout.OpenSettings("<id>")`, and the version
   from the `version` RPC. It imports `./lib/settings` and `./lib/contracts`,
@@ -677,9 +679,11 @@ Use `draft-release` for the process. Plugin-specific checks:
       symptoms).
 - [ ] `gui/init.tsx` is zero-build Psychoscript (no `@opencode/plugin/gui`,
       Vite, Solid, `effect`, DOM/CSS, npm imports, `@opencode/client` or
-      `@opencode/plugin/rpc`), uses `Server.RpcAsync` + `Server.OnEvent`
-      correctly, `view.Memo` versions include all read state + `changed.Fire`,
-      and the settings page covers General/Debug/Reset/About/Connection.
+      `@opencode/plugin/rpc`), exports the window half with
+      `module.exports = plugin.defineWindow(...)` (no top-level ESM export),
+      uses `Server.RpcAsync` + `Server.OnEvent` correctly, `view.Memo` versions
+      include all read state + `changed.Fire`, and the settings page covers
+      General/Debug/Reset/About/Connection.
 - [ ] No `Intl.*` in the GUI or shared pure kernel; dates, numbers and relative
       times use `I18n.Date`/`Number`/`RelativeTime` or pure `Date`/`Number`
       formatting, with a check or test guarding against `Intl`.
