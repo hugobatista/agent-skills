@@ -223,6 +223,16 @@ The server owns the canonical settings. TUI and Desktop edit the same object.
   (`json.output` or `json.data.output`). `Server.OnEvent(prefix)` matches
   event prefixes; RPC events are `rpc.<rpcId>.<eventName>` and some payloads
   nest under `event.data`/`output`.
+- TUI RPC calls from `ctx.client.rpc(Definition)` take `(input, { location })`.
+  Pass the TUI's active location on every method call, including settings
+  `get`/`set`/`reset` and debug `write`/`info`/`clear`; read it through a
+  getter (`() => ctx.location`) because the client/location can change after a
+  server restart. Omitting `location` returns HTTP 400 in OpenCode 2.6. Event
+  subscriptions (`.events.on`) take only `{ signal }`, not a location.
+- Promise RPC rejections are plain `{ type, message, data? }` objects, not
+  `Error` instances. Never format them with bare `String(cause)` (it displays
+  `[object Object]`); use a helper that returns a non-empty `Error.message`,
+  then the object `message`, then `String(cause)` (see `gui/lib/errors.ts`).
 - Refresh on reconnect (`Server.Connected.Connect(...)`) and after a failed
   load with the Connection/Retry action; do not poll with browser timers.
 
@@ -236,6 +246,9 @@ Shared files in the new-plugin template:
   event names/IDs for settings and debug (`settingsContract`, `debugContract`),
   plus TypeScript types where useful. No host imports; importable by GUI,
   server and TUI.
+- `gui/lib/errors.ts` — pure error formatter shared by TUI and Desktop GUI:
+  returns a non-empty `Error.message`, then the `message` of plain RPC
+  rejection objects, then `String(cause)`. Importable by GUI, server and TUI.
 - `server/rpc.ts` — host-bound `Rpc.define(settingsContract)` for server
   registration (and package export `./rpc`).
 - `server/debug-rpc.ts` — host-bound `Rpc.define(debugContract)`.
@@ -251,13 +264,18 @@ Shared files in the new-plugin template:
   contracts (do not import `server/rpc.ts`; `Rpc.define` needs
   `@opencode/plugin/rpc`, available in both hosts).
 - `tui/settings-client.ts` — one `createSettingsSync` used by the TUI:
-  `connect`, `refresh`, `save`, `reset`, event dedupe. The client is a getter,
-  because it changes after a server restart; imports settings from
-  `../gui/lib/settings`.
+  `connect`, `refresh`, `save`, `reset`, event dedupe. The client and location
+  are getters, because they change after a server restart; pass
+  `{ location: { directory } }` to every settings RPC method (and `callOptions`
+  only when a directory is known). Imports settings from `../gui/lib/settings`
+  and error formatting from `../gui/lib/errors`.
 - `tui/debug-client.ts` — the TUI half: report debug/warn/error lines to the
-  server over the `debug` RPC, and read the path or clear it.
+  server over the `debug` RPC (with `location`), format error causes through the
+  shared formatter, and read the path or clear it.
 - `tui/tui.tsx` — TUI surface. Register a global palette/slash command with
-  `ctx.keymap.layer`; edit with `ctx.ui.dialog.select/prompt/confirm`.
+  `ctx.keymap.layer`; edit with `ctx.ui.dialog.select/prompt/confirm`; pass
+  `location: () => ctx.location` to `createSettingsSync` and
+  `createDebugClient`.
 - `tui/version.ts` — `PLUGIN_VERSION` from `../package.json` for the TUI About
   row.
 - `gui/plugin.toml` — Psychoscript manifest: `id`, `name`, `version`,
@@ -400,6 +418,10 @@ bun run check:package   # UI template: exports, manifest, GUI purity/capabilitie
   `gui/plugin.toml`, version sync, capabilities/stores, the GUI tsconfig, the
   entry/module format rules, and rejects legacy Vite/CJS/Solid deps, DOM/CSS or
   forbidden GUI imports.
+- Test TUI RPC clients with a fake `client.rpc`: every settings/debug method
+  call passes `{ location: { directory } }`, and plain-object rejections
+  `{ type, message }` reach the toast/error callback as `message`, never
+  `[object Object]` (see the template's `test/tui-clients.test.ts`).
 - Keep pure modules under `gui/lib` free of host/Node/Bun imports and external
   package imports; `check:package` enforces this for the template layout.
 - Validate the Desktop GUI against OpenCode 2.6+: resolve the package's
@@ -555,6 +577,11 @@ Use `draft-release` for the process. Plugin-specific checks:
   refresh with `Server.OnEvent`.
 - `Server.RpcAsync` without `capabilities = ["server-write"]` in `plugin.toml`
   fails (contract 1.20+); Desktop also asks the user to trust the capability.
+- TUI `client.rpc(...)` method calls without a second `{ location }` argument
+  fail with HTTP 400 in OpenCode 2.6 (logs/toasts show `[object Object]` when
+  the rejection is formatted with `String(cause)`). Pass the TUI context
+  location getter to settings, debug, approvals and command RPC clients, and
+  format rejections via the shared object-aware helper.
 - A declared capability missing from the README is incomplete documentation:
   the trust prompt asks for each capability and users must know what it grants,
   why it is needed, that approval is tied to the GUI folder hash and how to
@@ -661,6 +688,9 @@ Use `draft-release` for the process. Plugin-specific checks:
       contracts live in `gui/lib/contracts.ts`, while server/TUI bindings call
       `Rpc.define(...)` separately; declaration/type paths are adjusted if
       server/TUI import them.
+- [ ] TUI RPC calls pass the active location (`ctx.location` getter) to every
+      settings/debug RPC method, and all TUI/GUI error formatters read a plain
+      object `message` instead of showing `[object Object]`.
 - [ ] Template layout is `gui/`, `server/`, `tui/`; `src/` is not present in a
       newly scaffolded plugin. Existing migrated plugins preserve their layout
       unless the user accepted a reorganisation. Entry/module format matches

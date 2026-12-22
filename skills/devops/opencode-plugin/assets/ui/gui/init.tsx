@@ -5,6 +5,7 @@ import {
   type PluginSettings,
 } from "./lib/settings";
 import { debugContract, settingsContract } from "./lib/contracts";
+import { errorMessage } from "./lib/errors";
 
 // The Desktop GUI half of __TITLE__. It is a zero-build Psychoscript folder:
 // the app loads this TSX directly and provides @opencode/plugin and @opencode/ui.
@@ -17,10 +18,6 @@ type DebugInfo = {
   path: string;
   bytes: number;
 };
-
-function message(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause);
-}
 
 function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
@@ -95,7 +92,7 @@ export default plugin.defineWindow((ctx) => {
       if (editor.Text() !== settings.label) editor.SetText(settings.label);
       await refreshDebug();
     } catch (cause) {
-      error = message(cause);
+      error = errorMessage(cause);
     }
     changed.Fire();
   }
@@ -109,7 +106,7 @@ export default plugin.defineWindow((ctx) => {
       error = undefined;
       if (editor.Text() !== settings.label) editor.SetText(settings.label);
     } catch (cause) {
-      error = message(cause);
+      error = errorMessage(cause);
       Toast.Error("__TITLE__", "Could not save the shared settings.");
     }
     changed.Fire();
@@ -131,7 +128,7 @@ export default plugin.defineWindow((ctx) => {
       await refreshDebug();
       Toast.Success("__TITLE__", "Settings reset.");
     } catch (cause) {
-      error = message(cause);
+      error = errorMessage(cause);
       Toast.Error("__TITLE__", "Could not reset the settings.");
     }
     changed.Fire();

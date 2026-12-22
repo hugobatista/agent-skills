@@ -39,7 +39,13 @@ The verifier checks:
 - the target contract/version is checked against features used (do not rely
   on dev-only contract 1.22 APIs on a 1.21/2.6.3 host);
 - RPC contracts exist and a version RPC is present (including in an imported
-  pure contract module; otherwise a warning).
+  pure contract module; otherwise a warning);
+- TUI RPC method calls pass a second options argument for `{ location }`
+  (static check over variables/factories derived from `client.rpc(...)`; event
+  subscriptions are excluded);
+- error formatter functions that convert a `cause`/`error` parameter with
+  `String(...)` without reading a plain object `message` (`"message" in ...`)
+  are flagged.
 
 ## Typing and builds
 
@@ -89,6 +95,14 @@ Cover the migration-specific failure modes with unit tests or fixtures:
 - RPC/event wrappers: `{ output }`, `{ data: { output } }`, `{ data }` and raw
   bodies; error extraction order `json.message`/`json.error` -> `text` ->
   `HTTP <status>`.
+- TUI RPC location: a fake `client.rpc` records the second argument for every
+  settings/debug/approval/action method (including debug `write`/`info`/`clear`
+  and status/diagnostics) and the test asserts `{ location: { directory } }`;
+  changing `ctx.location` through the getter is reflected in later calls.
+- Plain-object RPC rejections: `{ type: "rpc", message: "..." }` thrown by a
+  fake RPC method reaches `onLoadError`/`onSaveError`, toasts, dialogs and debug
+  error details as `"..."`, never `[object Object]`; `Error` instances and
+  string causes keep their messages.
 - formatting without `Intl`: date/number/relative-time formatters used by the
   GUI and shared kernel work when the global `Intl` object is absent (or a
   static guard rejects `Intl.*` in those files), and placeholders are not
@@ -138,6 +152,10 @@ Install the matching `@opencode/plugin`/`@opencode/theme` SDK in CI with
   calls to plugin RPCs may need `location[directory]=<plugin-dir>`; without it
   the server can answer `rpc.unavailable`. Read responses as wrapped in
   `settings-rpc-and-events.md`.
+- In the TUI, open each plugin's settings/command surfaces and check the host
+  log for new HTTP 400 responses on plugin RPCs and toasts/dialogs for
+  `[object Object]`. A TUI call missing `{ location }` shows both symptoms;
+  passing the `ctx.location` getter and the object-aware formatter fixes them.
 - When no Desktop binary is available, build a throwaway mock host outside the
   repo that imports the real GUI entry with fake services, signals, tasks, RPC
   and HTTP responses. Exercise every render branch, event, failure retry and

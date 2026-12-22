@@ -14,12 +14,13 @@ export default Plugin.define({
 
     const sync = createSettingsSync({
       client: () => ctx.client,
+      location: () => ctx.location,
       set: setSettings,
       onSaveError: (message) => ctx.ui.toast.show({ variant: "error", message }),
     })
     sync.connect()
 
-    const debug = createDebugClient(() => ctx.client)
+    const debug = createDebugClient(() => ctx.client, () => ctx.location)
     let debugInfo: DebugInfo | undefined
     void debug.info().then((info) => {
       debugInfo = info

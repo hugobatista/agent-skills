@@ -321,6 +321,22 @@ Read `references/2.5-to-2.6-mapping.md` and
 
 - Keep the server RPC registration and TUI unchanged except for path/import
   updates from the shared-code strategy.
+- TUI RPC calls from `ctx.client.rpc(Definition)` take `(input, { location })`.
+  Pass the active TUI location as the second argument on every method call
+  (`rpc.get({}, options)` with `{ location: { directory } }` when a directory is
+  known); read it through a getter (`() => ctx.location`) because the client and
+  location can change after a server restart. Omitting the location makes
+  OpenCode 2.6 reject the call with HTTP 400. Cover settings
+  `get`/`set`/`reset`, debug `write`/`info`/`clear`, approvals, status/play/stop
+  actions and diagnostics. Event subscriptions (`.events.on`) take only
+  `{ signal }`, not a location.
+- Format thrown values and RPC rejections with a shared object-aware helper:
+  return a non-empty `Error.message`, then the `message` of a plain object
+  rejection (`{ type, message, data? }`), then `String(cause)`. Do not use bare
+  `cause instanceof Error ? cause.message : String(cause)`: promise RPC
+  rejections are plain objects, so `String(cause)` shows `[object Object]`.
+  Apply the helper in TUI settings/debug/approvals/dialog error paths, Desktop
+  GUI error paths and debug log error details.
 - Ensure settings live in `ctx.storage` and are exposed over RPC with
   `get`/`set`/`reset` and an `updated` event; ensure the GUI reimplemented its
   settings sync with `Server.RpcAsync`/`Server.OnEvent` (debounce, optimistic
@@ -370,7 +386,10 @@ Read `references/validation.md`.
   on a temporary server on a free port; include `location[directory]` when
   calling plugin RPCs directly.
 - Add regression tests for the entry export guard, settings sync/server-switch
-  races and RPC/event envelope unwrapping (see `references/validation.md`).
+  races, RPC/event envelope unwrapping, TUI RPC location options and plain
+  object rejection formatting (see `references/validation.md`). Run
+  `verify-migration.mjs`: it statically flags TUI RPC calls without a second
+  options argument and error formatters that miss an object `message`.
 - Update README requirements, compatibility table with the frozen `<2.6`
   release pin, release notes stating the breaking GUI change, install/dev docs,
   permissions/trust (every requested capability, why, hash re-approval and how
@@ -419,6 +438,16 @@ Read `references/validation.md`.
   `@opencode/client`, `effect`, `solid-js`, Node/Bun and npm packages fail.
 - `Rpc.define(contract)` cannot be imported by the GUI. Put pure contract data
   in the GUI folder and bind `Rpc.define` separately in server and TUI.
+- TUI RPC methods called without the second `{ location }` argument fail with
+  HTTP 400 in OpenCode 2.6 (often surfaced as `[object Object]` because the
+  rejection is a plain object). Pass the TUI context location getter to
+  settings, debug, approvals and command RPC clients; include
+  `write`/`info`/`clear`, not only settings. `events.on` has no location option.
+- Promise RPC rejections are plain `{ type, message, data? }` objects, not
+  `Error` instances. `cause instanceof Error ? cause.message : String(cause)`
+  and bare `String(cause)` render `[object Object]`; use an object-aware
+  formatter (`Error.message` when non-empty, then object `message`, then
+  `String(cause)`) in TUI dialogs/toasts/debug details and Desktop error paths.
 - CSS files and CSS hacks against host internals do not exist in Psychoscript.
   Host-internal selectors and DOM manipulation are blockers, not quick
   rewrites.
@@ -556,7 +585,11 @@ Read `references/validation.md`.
       shared settings round-trip with TUI; debug/version present.
 - [ ] `verify-migration.mjs`, typecheck (root + GUI), build, tests,
       check-package and check-tarball pass; regression tests cover entry export,
-      settings sync/server-switch races and RPC/event unwrapping.
+      settings sync/server-switch races, RPC/event unwrapping, TUI RPC
+      `location` options and plain object rejection formatting.
+- [ ] Every TUI RPC client passes `{ location }` from a `ctx.location` getter
+      (settings, debug, approvals, actions), and every TUI/GUI error formatter
+      reads a plain object `message` instead of showing `[object Object]`.
 - [ ] Validated against an OpenCode 2.6.x host; Desktop trust prompt and GUI
       checked (or headless `--plugin-index` plus API/RPC checks when visual
       validation is unavailable); remote sidecar behaviour documented.

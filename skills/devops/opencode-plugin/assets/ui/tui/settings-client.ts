@@ -1,6 +1,9 @@
 import type { OpenCodeClient } from "@opencode/client"
 import { PluginSettingsRpc } from "./rpc"
 import { sanitizeSettings, settingsFromEnvelope, type PluginSettings } from "../gui/lib/settings"
+import { errorMessage } from "../gui/lib/errors"
+
+export type RpcLocation = { readonly directory?: string }
 
 /** RPC plumbing used by the TUI settings dialog. */
 export type SettingsSync = {
@@ -14,6 +17,8 @@ export type SettingsSync = {
 export type SettingsSyncOptions = {
   /** Read the client where it is used: it changes after a server restart. */
   readonly client: () => OpenCodeClient
+  /** Read the active location where it is used: TUI RPCs are location-scoped. */
+  readonly location?: () => RpcLocation | undefined
   readonly set: (next: PluginSettings) => void
   /** Skip an incoming value while the caller has a local edit pending. */
   readonly canApply?: (next: PluginSettings) => boolean
@@ -21,8 +26,9 @@ export type SettingsSyncOptions = {
   readonly onSaveError?: (message: string) => void
 }
 
-function settingsError(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause)
+function callOptions(options: SettingsSyncOptions) {
+  const directory = options.location?.()?.directory
+  return directory === undefined ? {} : { location: { directory } }
 }
 
 export function createSettingsSync(options: SettingsSyncOptions): SettingsSync {
@@ -39,12 +45,12 @@ export function createSettingsSync(options: SettingsSyncOptions): SettingsSync {
     const client = rpc()
     if (!client) return
     try {
-      const next = settingsFromEnvelope(await client.get({}))
+      const next = settingsFromEnvelope(await client.get({}, callOptions(options)))
       if (stopped) return
       if (!force && options.canApply && !options.canApply(next)) return
       options.set(next)
     } catch (cause) {
-      if (!stopped) options.onLoadError?.(settingsError(cause))
+      if (!stopped) options.onLoadError?.(errorMessage(cause))
     }
   }
 
@@ -62,7 +68,7 @@ export function createSettingsSync(options: SettingsSyncOptions): SettingsSync {
           if (!stopped) options.set(next)
         })
       } catch (cause) {
-        options.onLoadError?.(settingsError(cause))
+        options.onLoadError?.(errorMessage(cause))
       }
     }
     void refresh()
@@ -74,11 +80,11 @@ export function createSettingsSync(options: SettingsSyncOptions): SettingsSync {
     const client = rpc()
     if (!client) return
     try {
-      const saved = settingsFromEnvelope(await client.set({ settings: value }))
+      const saved = settingsFromEnvelope(await client.set({ settings: value }, callOptions(options)))
       if (!stopped) options.set(saved)
     } catch (cause) {
       if (stopped) return
-      options.onSaveError?.(settingsError(cause))
+      options.onSaveError?.(errorMessage(cause))
       await refresh(true)
     }
   }
@@ -90,11 +96,11 @@ export function createSettingsSync(options: SettingsSyncOptions): SettingsSync {
       return
     }
     try {
-      const saved = settingsFromEnvelope(await client.reset({}))
+      const saved = settingsFromEnvelope(await client.reset({}, callOptions(options)))
       if (!stopped) options.set(saved)
     } catch (cause) {
       if (stopped) return
-      options.onSaveError?.(settingsError(cause))
+      options.onSaveError?.(errorMessage(cause))
       await refresh(true)
     }
   }

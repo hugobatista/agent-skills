@@ -119,6 +119,71 @@ active server before applying a payload. Inspect `event.data` and peel only
 wrapper keys (`data`, `output`, possibly nested) while preserving domain keys
 such as `settings` or `running`. Add fixtures for every wrapper shape.
 
+## TUI RPC location and rejection shape
+
+Plugin TUI code calls its server RPC through the promise `@opencode/client`
+binding (`ctx.client.rpc(Definition)`), not through `Server.RpcAsync` (that is
+the Desktop Psychoscript API). In OpenCode 2.6 every method call is
+location-scoped and takes a second options argument:
+
+```ts
+const rpc = client.rpc(AcmeSettingsRpc)
+await rpc.get({}, { location: { directory } })
+await rpc.set({ settings }, { location: { directory } })
+await rpc.reset({}, { location: { directory } })
+```
+
+- `ctx.location` is `LocationRef | undefined` (`{ directory, workspaceID? }`).
+  Read it through a getter (`() => ctx.location`) like the client, because the
+  active location/client can change after a server restart. Build the options
+  dynamically and include `location` only when a directory is known (or pass
+  `{ location: ctx.location }` if the helper accepts it):
+  ```ts
+  export type RpcLocation = { readonly directory?: string }
+
+  function callOptions(
+    location?: () => RpcLocation | undefined,
+    signal?: AbortSignal,
+  ) {
+    const directory = location?.()?.directory
+    return {
+      ...(directory === undefined ? {} : { location: { directory } }),
+      ...(signal === undefined ? {} : { signal }),
+    }
+  }
+  ```
+- Pass the options to **every** method call, including settings
+  `get`/`set`/`reset`, debug `write`/`info`/`clear`, approvals
+  `stats`/`owners`/`entries`/`search`/`remove*`/`purge`, status/play/stop
+  actions and diagnostics. Omitting the options returns HTTP 400 from the host.
+- Event subscriptions (`.events.on(name, handler, options)`) accept only
+  `{ signal }`; do not pass `location` there.
+- Promise RPC rejections are plain objects, not `Error` instances:
+  ```ts
+  type RpcRejection = { type: string; message: string; data?: unknown }
+  ```
+  `String(cause)` and `cause instanceof Error ? cause.message : String(cause)`
+  both display `[object Object]` for these rejects. Use one shared helper for
+  TUI settings/debug/approvals/dialog errors, Desktop GUI errors and debug log
+  details:
+  ```ts
+  // gui/lib/errors.ts (pure, shared by GUI, server and TUI)
+  export function errorMessage(cause: unknown): string {
+    if (cause instanceof Error && cause.message !== "") return cause.message
+    if (cause !== null && typeof cause === "object" && "message" in cause) {
+      const message = (cause as { message?: unknown }).message
+      if (message !== undefined && message !== null && String(message) !== "") {
+        return String(message)
+      }
+    }
+    return String(cause)
+  }
+  ```
+- Regression tests should use a fake `client.rpc` that records `(input, options)`
+  for each method and assert `{ location: { directory } }`, plus reject with
+  `{ type: "rpc", message: "..." }` and assert the UI/error callback receives
+  the message rather than `[object Object]`.
+
 ## GUI settings sync
 
 Psychoscript cannot use the legacy `@opencode/client` settings sync. Implement

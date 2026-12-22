@@ -134,6 +134,109 @@ function lineOf(text, index) {
   for (let i = 0; i < index && i < text.length; i += 1) if (text.charCodeAt(i) === 10) line += 1
   return line
 }
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+}
+function matchClosing(text, start, open, close) {
+  let depth = 0
+  let quote = ""
+  for (let i = start; i < text.length; i += 1) {
+    const ch = text[i]
+    if (quote !== "") {
+      if (ch === "\\") {
+        i += 1
+        continue
+      }
+      if (ch === quote) quote = ""
+      continue
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch
+      continue
+    }
+    if (ch === open) depth += 1
+    else if (ch === close) {
+      depth -= 1
+      if (depth === 0) return i
+    }
+  }
+  return -1
+}
+function collectFunctions(code) {
+  const out = []
+  const fnPattern = /\b(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(([^)]*)\)\s*(?::[^{]+)?\{/g
+  for (const match of code.matchAll(fnPattern)) {
+    const open = match.index + match[0].length - 1
+    const close = matchClosing(code, open, "{", "}")
+    if (close === -1) continue
+    out.push({
+      name: match[1],
+      params: match[2],
+      body: code.slice(open + 1, close),
+      index: match.index,
+    })
+  }
+  const arrowPattern =
+    /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\b[^=;\n]*=\s*(?:async\s*)?\(([^)]*)\)\s*(?::[^=]+)?=>\s*/g
+  for (const match of code.matchAll(arrowPattern)) {
+    const bodyStart = match.index + match[0].length
+    let body = ""
+    if (code[bodyStart] === "{") {
+      const close = matchClosing(code, bodyStart, "{", "}")
+      if (close === -1) continue
+      body = code.slice(bodyStart + 1, close)
+    } else {
+      let end = bodyStart
+      let depth = 0
+      let quote = ""
+      for (; end < code.length; end += 1) {
+        const ch = code[end]
+        if (quote !== "") {
+          if (ch === "\\") end += 1
+          else if (ch === quote) quote = ""
+          continue
+        }
+        if (ch === '"' || ch === "'" || ch === "`") {
+          quote = ch
+          continue
+        }
+        if (ch === "(" || ch === "[" || ch === "{") depth += 1
+        else if (ch === ")" || ch === "]" || ch === "}") {
+          if (depth === 0) break
+          depth -= 1
+        } else if ((ch === ";" || ch === "\n") && depth === 0) break
+      }
+      body = code.slice(bodyStart, end)
+    }
+    out.push({ name: match[1], params: match[2], body, index: match.index })
+  }
+  return out
+}
+function hasTopLevelComma(code, openParen) {
+  let depth = 0
+  let quote = ""
+  for (let i = openParen + 1; i < code.length; i += 1) {
+    const ch = code[i]
+    if (quote !== "") {
+      if (ch === "\\") {
+        i += 1
+        continue
+      }
+      if (ch === quote) quote = ""
+      continue
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch
+      continue
+    }
+    if (ch === "(" || ch === "[" || ch === "{") depth += 1
+    else if (ch === ")" || ch === "]" || ch === "}") {
+      if (depth === 0 && ch === ")") return false
+      depth -= 1
+    } else if (ch === "," && depth === 0) return true
+  }
+  return false
+}
 function stripScriptComments(text) {
   let out = ""
   let quote = ""
@@ -593,6 +696,131 @@ if (rpcFiles.length === 0) {
     .find(({ text }) => hasVersionMethod(text))
   if (!versionContract) warn("rpc.version", "no version RPC method detected; the GUI About surface should not hardcode the plugin version")
   else pass("rpc.version", `version RPC method detected (${versionContract.file})`)
+}
+
+// --- TUI RPC location and rejection formatting -----------------------------
+const runtimeFiles = sourceFiles.filter((rel) => {
+  if (rel.startsWith("scripts/") || rel.startsWith("test/") || rel.startsWith("tests/")) return false
+  if (/(^|\/)[^/]+\.config\.(?:ts|js|mjs|cjs)$/.test(rel)) return false
+  return true
+})
+
+for (const rel of runtimeFiles) {
+  const raw = readText(rel)
+  const code = stripScriptComments(raw)
+
+  // Find identifiers/factories that yield a promise RPC client from
+  // client.rpc(Definition), then flag method calls with no second argument.
+  const rpcClients = new Set()
+  const rpcFactories = new Set()
+  for (const match of code.matchAll(
+    /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\b[^=;\n]*=\s*(?:await\s+)?[^;\n]*?\.rpc\s*\(/g,
+  )) {
+    rpcClients.add(match[1])
+  }
+  const functions = collectFunctions(code)
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const fn of functions) {
+      if (rpcFactories.has(fn.name)) continue
+      if (/\.rpc\s*\(/.test(fn.body)) {
+        rpcFactories.add(fn.name)
+        changed = true
+        continue
+      }
+      for (const client of rpcClients) {
+        if (new RegExp(`\\breturn\\s+(?:await\\s+)?${escapeRegExp(client)}\\b`).test(fn.body)) {
+          rpcFactories.add(fn.name)
+          changed = true
+          break
+        }
+      }
+      if (rpcFactories.has(fn.name)) continue
+      for (const factory of rpcFactories) {
+        if (new RegExp(`\\breturn\\s+(?:await\\s+)?${escapeRegExp(factory)}\\s*\\(`).test(fn.body)) {
+          rpcFactories.add(fn.name)
+          changed = true
+          break
+        }
+      }
+    }
+    if (rpcFactories.size === 0) break
+    const sourceAlt = [...rpcFactories].map(escapeRegExp).join("|")
+    const assign = new RegExp(
+      `\\b(?:const|let|var)\\s+([A-Za-z_$][\\w$]*)\\b[^=;\\n]*=\\s*(?:await\\s+)?(?:${sourceAlt})\\s*\\(`,
+      "g",
+    )
+    for (const match of code.matchAll(assign)) {
+      if (!rpcClients.has(match[1])) {
+        rpcClients.add(match[1])
+        changed = true
+      }
+    }
+  }
+
+  const skipMethods = new Set(["rpc", "events"])
+  function checkRpcCall(openParen, label, index) {
+    const next = code.slice(openParen + 1).trimStart()
+    if (next.startsWith("...")) return
+    if (hasTopLevelComma(code, openParen)) return
+    fail(
+      "tui.rpc-location",
+      `TUI RPC call ${label}() has no options argument (line ${lineOf(code, index)}); pass { location } from ctx.location`,
+      rel,
+    )
+  }
+  for (const client of rpcClients) {
+    const callPattern = new RegExp(
+      `(?<![.\\w$])${escapeRegExp(client)}\\s*\\.\\s*([A-Za-z_$][\\w$]*)\\s*\\(`,
+      "g",
+    )
+    for (const match of code.matchAll(callPattern)) {
+      const method = match[1]
+      if (skipMethods.has(method)) continue
+      const openParen = match.index + match[0].length - 1
+      checkRpcCall(openParen, `${client}.${method}`, match.index)
+    }
+  }
+  for (const factory of rpcFactories) {
+    const callPattern = new RegExp(
+      `(?<![.\\w$])${escapeRegExp(factory)}\\s*\\(\\s*\\)\\s*\\.\\s*([A-Za-z_$][\\w$]*)\\s*\\(`,
+      "g",
+    )
+    for (const match of code.matchAll(callPattern)) {
+      const method = match[1]
+      if (skipMethods.has(method)) continue
+      const openParen = match.index + match[0].length - 1
+      checkRpcCall(openParen, `${factory}().${method}`, match.index)
+    }
+  }
+
+  // Error formatters must read plain object `{ type, message, data? }`
+  // rejections; `String(cause)` alone renders `[object Object]`.
+  for (const fn of functions) {
+    const params = fn.params
+      .split(",")
+      .map((part) => part.trim().split(/[:=]/)[0]?.trim() ?? "")
+      .filter(Boolean)
+    if (/["'`]message["'`]\s+in\b/.test(fn.body)) continue
+    for (const param of params) {
+      if (!/^(?:cause|error|err|reason|failure)$/i.test(param)) continue
+      const usesString = new RegExp(`\\bString\\s*\\(\\s*${escapeRegExp(param)}\\s*\\)`)
+      if (!usesString.test(fn.body)) continue
+      fail(
+        "rpc.error-format",
+        `error formatter ${fn.name}() uses String(${param}) without reading a plain object message (line ${lineOf(code, fn.index)}); RPC rejections are { type, message, data? }`,
+        rel,
+      )
+      break
+    }
+  }
+}
+if (!checks.some((item) => item.code === "tui.rpc-location")) {
+  pass("tui.rpc-location", "no TUI RPC call without an options argument detected")
+}
+if (!checks.some((item) => item.code === "rpc.error-format")) {
+  pass("rpc.error-format", "no error formatter ignores plain object messages")
 }
 
 // --- Output ----------------------------------------------------------------
