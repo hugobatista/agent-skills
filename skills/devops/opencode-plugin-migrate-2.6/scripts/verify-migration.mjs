@@ -526,6 +526,13 @@ if (manifestText !== "") {
       guiUsesRpcAsync = true
     }
     if (/\bI18n\.T\s*\(/.test(text)) guiUsesI18n = true
+    if (/\bserver\s*:\s*["']\*["']|\ballServers\s*:\s*true\b/.test(text)) {
+      fail(
+        "gui.server-scope",
+        'GUI has server: "*" or allServers: true; OpenCode 2.6.7+ rejects wildcard subscriptions for server-delivered plugins and wildcard Sessions.List returns []. Omit the filter (host pins to origin/active server) and filter event.serverId',
+        rel,
+      )
+    }
     for (const match of text.matchAll(/\bStore\.(?:Value|SessionValue)\s*\(\s*["']([^"']+)["']/g)) storeUses.add(match[1])
     if (/\bStore\.global\s*\(/.test(text)) fail("gui.store-global", "Store.global is not part of Psychoscript; use Store.Value/Store.SessionValue", rel)
     if (/\b(?:document|window)\.(?:querySelector|querySelectorAll|getElementById|createElement|body|documentElement|addEventListener|dispatchEvent|location|history|requestAnimationFrame|getComputedStyle)\b|\b(?:HTMLElement|MutationObserver|ResizeObserver|IntersectionObserver|PopStateEvent|WheelEvent)\b/.test(text)) {
@@ -581,6 +588,9 @@ if (manifestText !== "") {
     if (/\b(?:fetch|XMLHttpRequest|WebSocket)\s*\(/.test(text)) {
       fail("gui.network-global", "direct browser/network global used inside the Psychoscript GUI", rel)
     }
+  }
+  if (!checks.some((item) => item.code === "gui.server-scope")) {
+    pass("gui.server-scope", "GUI has no wildcard server subscriptions or queries")
   }
   if (guiUsesRpcAsync && !capabilities.includes("server-write")) {
     fail("manifest.capability", 'plugin.toml must declare capabilities = ["server-write"] when the GUI calls Server.RpcAsync or mutating requests', manifestPath)

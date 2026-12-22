@@ -45,7 +45,10 @@ The verifier checks:
   subscriptions are excluded);
 - error formatter functions that convert a `cause`/`error` parameter with
   `String(...)` without reading a plain object `message` (`"message" in ...`)
-  are flagged.
+  are flagged;
+- the GUI has no `server: "*"`/`allServers: true` event option and no
+  `Sessions.List({ server: "*" })` (server-delivered plugins are origin-scoped
+  in OpenCode 2.6.7+ and the host rejects wildcard subscriptions).
 
 ## Typing and builds
 
@@ -206,7 +209,10 @@ Install the matching `@opencode/plugin`/`@opencode/theme` SDK in CI with
   - About version row matches `package.json`;
   - locales and icons render;
   - no error in the plugin console/DevTools;
-  - remote-server behaviour matches the documented sidecar-only promise.
+  - the plugin loads when served by OpenCode 2.6.7+ (remote `opencode serve`
+    or OpenCode Web), without a wildcard event error, and its RPC/events stay
+    scoped to its origin server (hub behaviour matches the documented
+    per-server model).
 
 If a portability blocker was reported earlier, confirm the user's decision was
 implemented or the feature is explicitly deferred; do not claim parity that
@@ -234,8 +240,11 @@ was not tested.
   symptoms (`Unsupported ./gui-experimental target` /
   `ignoring invalid ./gui-experimental export` pointing at the old bundle).
 - `docs/desktop.md` (or equivalent): Psychoscript zero-build GUI, trust prompt
-  and capabilities, local-sidecar-only loading, remote server behaviour,
-  differences from the legacy GUI/visual layout.
+  and capabilities, where the GUI loads on 2.6.7+ (local sidecar for local
+  paths, active remote server in Desktop, page server in Web), per-origin
+  scoping, the hub limitation (install the plugin on each server for its
+  sessions; no cross-server live data in 2.6.7, #74029), differences from the
+  legacy GUI/visual layout.
 - Install/configuration docs: `opencode plugin add`, local checkout path,
   `--plugin-dir`/`--plugin-hot`, version sync between `package.json` and
   `plugin.toml`.

@@ -88,11 +88,30 @@ cross-platform Node ESM and never modify the plugin repository.
    build and package checks; update requirements, compatibility pin, release
    notes and docs. Document every capability requested in `plugin.toml` and the
    Desktop trust prompt in the plugin README (what it grants, why it is needed,
-   hash re-approval and how to disable). Document that OpenCode's background
-   service caches `package.json` entrypoints: after changing `exports` or
-   upgrading from a legacy GUI, restart the service (`opencode service restart`
-   or stop/start the service/app), not only the Desktop window. Never publish
-   or tag without explicit authorization.
+   hash re-approval and how to disable). Document OpenCode Web, remote-server
+   and hub behaviour (see rule 10). Document that OpenCode's background service
+   caches `package.json` entrypoints: after changing `exports` or upgrading
+   from a legacy GUI, restart the service (`opencode service restart` or
+   stop/start the service/app), not only the Desktop window. Never publish or
+   tag without explicit authorization.
+10. **Server-scoped GUI plugins (OpenCode 2.6.7+).** The migrated GUI may be
+    served by a server: Desktop loads local-path plugins from its local sidecar
+    and server-delivered plugins from the active server (including remote
+    `opencode serve` servers); OpenCode Web loads the page's own server's
+    plugins. Server-delivered plugins are confined to their originating server
+    (trust, settings/`Store`, secrets, `Server.RequestAsync`/`RpcAsync`/
+    `OnEvent`, sessions, servers, tabs, system actions). In the GUI, never pass
+    `{ server: "*" }` or `allServers: true` to `Server.OnEvent` and never call
+    `Sessions.List({ server: "*" })`: the host rejects wildcard subscriptions
+    with `"Remote plugin cannot subscribe to events from another server"`
+    during `defineWindow` and returns an empty list for wildcard session lists.
+    Omit the filter and filter `event.serverId` in the callback instead. A
+    hub/own-server plugin stays mounted while another server is active but
+    cannot read or observe that server (`Sessions.Routed()` and
+    `Servers.Current()` are `null`); install the plugin on each server for its
+    sessions. The `api.md` spec still describes `*` as all connected servers;
+    the 2.6.7 host code is authoritative, and no capability relaxes this in
+    2.6.7 (#74029 is open and keeps RPC/events pinned).
 
 ## Workflow
 
@@ -292,6 +311,13 @@ Read `references/2.5-to-2.6-mapping.md` and
   with `Server.RpcAsync`/`RequestAsync`/`Resource`/`OnEvent` and the host
   services (`Sessions`, `Servers`, `Models`, `Layout`, `Dialog`, `Toast`,
   `System`, `Theme`, `I18n`).
+- Scope every GUI subscription and query to the originating server (2.6.7+):
+  omit the filter on `Server.OnEvent`/`Sessions.List` (or pass an explicit
+  server) and filter `event.serverId`; never use `{ server: "*" }`,
+  `allServers: true` or `Sessions.List({ server: "*" })` in the GUI, because a
+  server-delivered plugin throws or gets an empty list. Keep RPC/HTTP/session
+  calls to the active/origin server and wrap `System.OpenExternal`/`Reveal` so
+  a hub plugin mounted on another server does not throw uncaught.
 - Respect the 250 ms Psychoscript slice. Never pass full stored records or
   other multi-megabyte values into the GUI, and never run unbounded
   serialisation, sanitisation or loops in a render callback. Return bounded
@@ -359,8 +385,15 @@ Read `references/2.5-to-2.6-mapping.md` and
   for settings/debug RPCs), that the Desktop trust prompt shows the manifest
   folder provenance and asks again when its files change, and how to disable
   the plugin in Settings → Extensions → Plugins.
-- Document that the Desktop GUI loads from the local sidecar only; the
-  server/TUI parts still work with remote servers.
+- Document OpenCode Web, remote servers and the hub: since 2.6.7 Desktop
+  loads local-path GUIs from its sidecar and server-delivered GUIs from the
+  active server (including remote `opencode serve`), and Web loads the page
+  server's GUI. On 2.6.0–2.6.6 only the local sidecar loads GUIs. Server-delivered
+  plugins are isolated per origin (trust, settings/`Store`, secrets, RPC/events,
+  sessions) and reject wildcard subscriptions; a hub/page-server plugin stays
+  mounted while another server is active but cannot read or observe that
+  server, so install the plugin on each server for its sessions. Cross-server
+  live data is not supported in 2.6.7 (#74029 tracks navigation-only relief).
 
 ### Phase 5 — Verification, docs and release preparation
 
@@ -540,8 +573,19 @@ Read `references/validation.md`.
   or `Unsupported ./gui-experimental target` for the old file.
 - Avoid a catch-all rewrite of custom build scripts; extra assets and generated
   outputs must survive the migration and tarball checks.
-- The Desktop GUI only loads from the local sidecar; do not promise it on
-  remote servers.
+- Server-delivered GUI plugins are scoped to their origin server (2.6.7+):
+  `{ server: "*" }`/`allServers: true` in `Server.OnEvent` throws during
+  `defineWindow` and aborts the half; `Sessions.List({ server: "*" })` returns
+  `[]`; RPC/HTTP/session data for another server is rejected. Remove legacy
+  "follow all servers" patterns, omit the filter, and filter `event.serverId`.
+- The 2.6 GUI docs/spec still describe `*` as all connected servers and may
+  imply local-sidecar-only loading; the 2.6.7 host code is authoritative. Do
+  not promise a hub plugin live data from other servers: it stays mounted but
+  see `Sessions.Routed()`/`Servers.Current()` as `null`, and each server needs
+  its own copy for its sessions.
+- `System.OpenExternal`, clipboard and reveal calls are gated to the active
+  server for server-delivered plugins; wrap them in `try/catch` and provide a
+  fallback so a hub plugin mounted on another server cannot crash a handler.
 
 ## References
 
@@ -592,7 +636,11 @@ Read `references/validation.md`.
       reads a plain object `message` instead of showing `[object Object]`.
 - [ ] Validated against an OpenCode 2.6.x host; Desktop trust prompt and GUI
       checked (or headless `--plugin-index` plus API/RPC checks when visual
-      validation is unavailable); remote sidecar behaviour documented.
+      validation is unavailable); Web/remote/hub behaviour documented.
+- [ ] GUI has no `server: "*"`/`allServers: true` event option and no
+      `Sessions.List({ server: "*" })`; `verify-migration.mjs` and
+      `check:package` pass these guards, and the plugin loads when served by a
+      2.6.7+ server (or origin-scoped RPC/events are validated).
 - [ ] The largest real payload opens without `250ms without awaiting` /
       `Stopped drawing` warnings, after confirming the release host loaded the
       new code with a reload/restart.
@@ -600,7 +648,9 @@ Read `references/validation.md`.
       grants, why, hash re-approval, how to disable).
 - [ ] README documents the background-service cache/restart caveat for
       `package.json` `exports`/GUI target changes (`opencode service restart`,
-      not only restarting Desktop; stale legacy target log symptoms).
+      not only restarting Desktop; stale legacy target log symptoms) and the
+      Web/remote/hub scoping rules (per-server trust/settings, wildcard
+      rejection, install on each server for its sessions).
 - [ ] Requirements, compatibility pin for the frozen legacy release, release
       notes, internals/CONTRIBUTING and screenshots updated.
 - [ ] `package.json` and `plugin.toml` versions synced; draft release prepared

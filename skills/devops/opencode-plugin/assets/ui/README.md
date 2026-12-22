@@ -10,10 +10,31 @@ same settings, stored by the server in the plugin's SDK storage.
 - **OpenCode __OPENCODE_VERSION__ or newer.** The Desktop GUI uses the 2.6
   Psychoscript plugin API (`gui/plugin.toml` + zero-build `gui/init.tsx`); the
   legacy Electron/Solid GUI from 2.5 and earlier is not supported.
-- **Local sidecar for the Desktop GUI.** The 2.6 desktop app loads GUI plugins
-  from its local sidecar server only; the TUI and server parts still work
-  against remote servers.
+- **OpenCode 2.6.7+ for Web and remote-server GUIs.** Desktop loads local-path
+  GUI plugins from its local sidecar and server-delivered GUI plugins from the
+  active server (including remote `opencode serve` servers); OpenCode Web loads
+  the plugin from the server that serves the page. On OpenCode 2.6.0 to 2.6.6
+  only the local sidecar loads GUI plugins.
 - **Bun** for development.
+
+### Remote servers, Web and the hub
+
+Server-delivered GUI plugins are isolated per originating server: trust,
+settings/`Store`, secrets, RPC/HTTP requests, sessions/servers/tabs and events
+all stay on the server that delivered the plugin. The GUI never uses
+`{ server: "*" }`/`allServers` event filters or `Sessions.List({ server: "*" })`;
+the host rejects wildcard subscriptions for server-delivered plugins. Omit the
+filter and follow the active/origin server.
+
+A plugin delivered by the hub server that serves the Web page stays mounted
+while another server's session is active, but it is still confined to the hub:
+`Sessions.Routed()` and `Servers.Current()` are `null`, and it cannot read or
+observe the other server. For sessions on another server, install the plugin on
+that server; its copy is used when that server is active. Cross-server live
+data is not supported in OpenCode 2.6.7 (upstream issue #74029 tracks the
+navigation-only follow-up). Local-path plugins configured in Desktop's local
+`opencode.json(c)` are not server-scoped and keep access across the window's
+servers.
 
 ## Permissions and trust
 
@@ -39,7 +60,9 @@ opencode plugin add __NAME__
 For a local checkout, add its absolute directory path to `plugins` in the
 global `opencode.json(c)` (see `opencode.json.example`); for a published
 package `opencode plugin add __NAME__` writes that entry. Keep the package in
-the global config so Desktop can load the GUI from the local sidecar.
+the global config so the server hosting OpenCode can load the GUI. On
+OpenCode 2.6.7+ that also lets Desktop and OpenCode Web load the GUI when the
+server is remote; each server asks for trust separately.
 
 ## Updating
 

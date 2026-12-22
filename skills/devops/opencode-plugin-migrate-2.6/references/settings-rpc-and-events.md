@@ -115,9 +115,15 @@ function unwrapRpcOutput(json: unknown): unknown {
   `undefined` into UI state.
 
 `Server.OnEvent` delivers a `ServerEvent`. Check `event.serverId` against the
-active server before applying a payload. Inspect `event.data` and peel only
-wrapper keys (`data`, `output`, possibly nested) while preserving domain keys
-such as `settings` or `running`. Add fixtures for every wrapper shape.
+active server before applying a payload. Now that OpenCode 2.6.7 serves GUI
+plugins from the active server (Desktop remote servers and OpenCode Web), do
+not pass `{ server: "*" }` or `allServers: true` in the GUI: the host rejects
+wildcard subscriptions for server-delivered plugins during setup. Omit the
+filter (it follows the active window server for local plugins and is pinned to
+the plugin's origin for server-delivered plugins) and filter `event.serverId`.
+Inspect `event.data` and peel only wrapper keys (`data`, `output`, possibly
+nested) while preserving domain keys such as `settings` or `running`. Add
+fixtures for every wrapper shape.
 
 ## TUI RPC location and rejection shape
 
@@ -196,11 +202,14 @@ a small sync helper inside the GUI folder:
    or reset and start dependent controllers then.
 2. Subscribe with `Server.OnEvent("rpc.<id>.updated")` (the full event name; a
    partial `"rpc.<id>"` prefix is less explicit and should not be used when the
-   event name is known). Ignore events whose `event.serverId` is not the active
-   server. When tracking multiple servers or reconnecting, prefer one
-   subscription with `{ server: "*" }` filtered by `event.serverId` instead of
-   calling `Server.OnEvent` again on every reconnect/switch, which can
-   accumulate host signal registrations.
+   event name is known). Do not pass `{ server: "*" }` or `allServers: true`:
+   a server-delivered plugin throws
+   `"Remote plugin cannot subscribe to events from another server"` during
+   setup. The host follows the active window server for local plugins and pins
+   server-delivered plugins to their origin. Ignore events whose
+   `event.serverId` is not the active/origin server. Keep one subscription per
+   client lifetime rather than calling `Server.OnEvent` again on every
+   reconnect/switch, which can accumulate host signal registrations.
 3. Update local state first (optimistic update), then debounce `set` patches;
    merge queued patches before sending.
 4. While a save is pending or in flight, ignore incoming `updated` events; if an
@@ -253,9 +262,22 @@ a small sync helper inside the GUI folder:
   settings/debug RPCs and mutating requests), the trust prompt/hash re-approval
   behaviour and how to disable or remove the plugin in Settings → Extensions →
   Plugins.
-- The Desktop GUI loads from the local sidecar only. A plugin installed only
-  on a remote server still provides server/TUI parts but has no Desktop GUI on
-  that remote session; document this limitation.
+- OpenCode 2.6.7+ serves GUI plugins from the active server: Desktop reads
+  local-path plugins from its local sidecar and server-delivered plugins from
+  the active server (including remote `opencode serve`), and OpenCode Web uses
+  the server that serves the page. On 2.6.0–2.6.6 only the local sidecar loads
+  GUI plugins; state the version requirement when documenting Web/remote GUIs.
+- Server-delivered plugins are isolated per originating server: trust,
+  settings/`Store`, secrets, RPC/HTTP requests, sessions/servers/tabs and
+  events stay on that server. The hub/page server's plugin stays mounted while
+  another server is active but is still confined to its origin
+  (`Sessions.Routed()` and `Servers.Current()` return `null`, and it cannot
+  read/observe the other server). For sessions on another server, install the
+  plugin on that server; its copy is used when that server is active. Document
+  this; cross-server live data is not supported in 2.6.7 (#74029 open, keeps
+  RPC/events pinned). Local-path plugins configured in Desktop's local
+  `opencode.json(c)` are not server-scoped and keep access across the window's
+  servers.
 - Upgrading a package that changes `package.json` `exports` (notably legacy
   `dist/gui-experimental.cjs` → `gui/plugin.toml`) requires restarting the
   OpenCode background service (`opencode service restart` or stop/start the
@@ -297,9 +319,12 @@ The common GUI checks are:
 
 - `Server.OnEvent(prefix)` fires for every event type starting with `prefix`.
   RPC events are `rpc.<rpcId>.<eventName>`; subscribe to the specific prefix.
-  Subscribe once with `{ server: "*" }` and filter `event.serverId` when the
-  plugin follows multiple servers; avoid re-calling `OnEvent` on every
-  reconnect/server switch.
+  Never use `{ server: "*" }` or `allServers: true` in the GUI: the 2.6.7 host
+  rejects them for server-delivered plugins (`"Remote plugin cannot subscribe
+  to events from another server"`), aborting `defineWindow`; without options
+  the host follows the active window server for local plugins and pins
+  server-delivered plugins to their origin. Filter `event.serverId` and avoid
+  re-calling `OnEvent` on every reconnect/server switch.
 - The server half runs once per open location. `ctx.event.subscribe` can
   deliver a location event to every instance, even though storage is shared.
   For listeners with side effects (approval mirrors, counters, cleanup), compare
@@ -311,9 +336,12 @@ The common GUI checks are:
   is safe inside render. Include its `generation` in the surrounding memo
   version.
 - For dynamic requests from handlers use `Server.RequestAsync(method, path,
-  body, { server?, directory?, timeout? })`. Use `server` when reading a
-  session that belongs to another server; the default is the window's active
-  server.
+  body, { server?, directory?, timeout? })`. The default is the window's active
+  server. For a server-delivered plugin all requests are confined to its origin
+  server; passing `"local"`, `local:` or another server throws. A local-path
+  plugin can pass `server` when reading a session on another server. Never use
+  `Sessions.List({ server: "*" })` from a server-delivered GUI: the host
+  returns `[]`; omit the filter or pass the active/origin server.
 - Raw HTTP route payloads may be wrapped (`{ location, data }`, `{ data }`)
   and location-scoped unlike SDK results; centralise route-specific unwrapping
   and pass `directory` only for workspace/location-scoped routes (see
@@ -321,4 +349,7 @@ The common GUI checks are:
 - For server RPC calls from event handlers use `Server.RpcAsync(rpcId, method,
   input, { server?, directory? })`.
 - Filter `Server.OnEvent` payloads by `event.serverId` when the host supplies
-  it and the plugin tracks more than one server.
+  it and the plugin follows the active/origin server. Wrap
+  `System.OpenExternal`, clipboard and reveal actions in `try/catch`: they are
+  gated to the active server for server-delivered plugins and a hub plugin
+  mounted on another server can otherwise throw uncaught.

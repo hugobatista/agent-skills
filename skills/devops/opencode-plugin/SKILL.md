@@ -69,7 +69,28 @@ skills listed at the end.
    caches `package.json` entrypoints: after changing `exports`/the GUI target
    (or upgrading a package whose exports changed), restart the service
    (`opencode service restart` or stop/start the service/app), not only the
-   Desktop window; stale logs show the old target.
+   Desktop window; stale logs show the old target. Document the 2.6.7+ server
+   scoping rules below, including OpenCode Web, remote servers and the hub
+   scenario: a server-delivered GUI plugin is confined to its origin, and
+   sessions on another server need the plugin installed on that server.
+10. Server-scoped GUI plugins (OpenCode 2.6.7+). OpenCode 2.6.7 loads GUI
+    plugins from the active server: Desktop loads local paths from its local
+    sidecar and remote-server plugins from the server whose session is active;
+    OpenCode Web loads the page's own server's plugins. Every server-delivered
+    plugin is confined to its originating server (trust, settings/`Store`,
+    secrets, `Server.RequestAsync`/`RpcAsync`/`OnEvent`, sessions, servers,
+    tabs and system actions). In the GUI never pass `{ server: "*" }` or
+    `allServers: true` to `Server.OnEvent` and never call
+    `Sessions.List({ server: "*" })`: the host rejects wildcard subscriptions
+    with `"Remote plugin cannot subscribe to events from another server"`
+    during `defineWindow` and returns an empty list for wildcard session
+    lists. Omit the filter and filter `event.serverId` in the callback instead.
+    A hub/own-server plugin stays mounted while another server is active but
+    cannot read or observe that server (`Sessions.Routed()` and
+    `Servers.Current()` are `null`); install the plugin on each server for that
+    server's GUI. The `api.md` spec still describes `*` as all connected
+    servers; the 2.6.7 host code is authoritative. No capability relaxes this
+    in 2.6.7 (#74029 is open and keeps RPC/events pinned).
 
 ## Runtime model
 
@@ -88,8 +109,14 @@ skills listed at the end.
   package points `./gui-experimental` at a `plugin.toml` (conventionally
   `./gui/plugin.toml`); the export key is fixed, the target file name is fixed
   and the folder name is configurable. The folder holds `plugin.toml` +
-  `init.tsx` (or `.js`). The app loads the folder from the local sidecar only
-  (`GET /api/plugin/gui` returns local paths). The GUI uses `@opencode/plugin`
+  `init.tsx` (or `.js`). OpenCode 2.6.7+ serves the folder from the active
+  server: Desktop reads local-path plugins from its local sidecar and
+  server-delivered plugins over `GET /api/plugin/gui` (including remote
+  `opencode serve` servers), and OpenCode Web uses the server that serves the
+  page. Server-delivered plugins are scoped to their origin server; the
+  own-server plugins stay mounted while other servers are active (the active
+  server wins on ID collision). On 2.6.0–2.6.6 only the local sidecar loaded
+  GUI folders. The GUI uses `@opencode/plugin`
   (`plugin.defineWindow`), `@opencode/ui` or JSX primitives, `ctx.Add*`,
   `ctx.GetService`, `Server.RpcAsync`/`Server.OnEvent`, `view.Memo`,
   `ctx.CreateSignal` and `ctx.CreateEditor`. It cannot import npm packages,
@@ -129,10 +156,22 @@ skills listed at the end.
     `json.output` or `json.data.output`. Event names are
     `rpc.<rpcId>.<eventName>`; inspect `event.data` (some payloads nest under
     `data`/`output`).
-  - `Server.OnEvent(prefix)` is a prefix match. Pass `{ server }` in request
-    and event options when targeting another connected server; settings are
-    per server, so the GUI follows the routed session's server
-    (`Sessions.Routed()`) and never mixes caches between servers.
+  - `Server.OnEvent(prefix)` is a prefix match. Never pass `{ server: "*" }` or
+    `allServers: true` from the GUI: a server-delivered plugin gets
+    `Remote plugin cannot subscribe to events from another server` during
+    `defineWindow`, which aborts the half. Omit the filter (the host uses the
+    window's active server for local plugins and pins server-delivered plugins
+    to their origin) and filter `event.serverId` in the callback. Likewise
+    `Sessions.List({ server: "*" })` returns `[]` for a server-delivered
+    plugin; use `Sessions.List()`/`Sessions.Get`/`Sessions.Routed` or an
+    explicit server. `Server.RequestAsync`/`RpcAsync`, `Sessions`, `Servers`,
+    `Tabs`, `Layout` and `System` actions are confined to the plugin's origin;
+    `local:`/`"local"` only works for an own-server plugin. The `api.md` spec
+    still says `*` means all connected servers; the 2.6.7 host code rejects it
+    for server-delivered plugins. A hub/own-server plugin stays mounted while
+    another server is active but sees `Sessions.Routed()`/`Servers.Current()`
+    as `null` and cannot read that server's data: install the plugin on each
+    server for its GUI.
   - Use `task.delay`/`task.cancel` instead of DOM timers/`AbortController`.
   - Psychoscript has no global `Intl`. Do not use `Intl.*` in the GUI or
     shared pure kernel; use `I18n.Date`/`Number`/`RelativeTime` in the GUI and
@@ -151,8 +190,9 @@ skills listed at the end.
   path to `plugins` in the global `opencode.json(c)` (configure local paths
   directly; do not assume `opencode plugin add <path>` accepts a directory).
   Never modify the global config or install globally without that approval.
-  Desktop reads GUI plugins from its local sidecar only; server/TUI parts work
-  against remote servers. Use `opencode-desktop --plugin-dir <folder>` /
+  Desktop loads local-path plugins from its local sidecar; on OpenCode 2.6.7+
+  server-delivered plugins also load for active remote `opencode serve`
+  sessions and in OpenCode Web. Use `opencode-desktop --plugin-dir <folder>` /
   `--plugin-hot` for local GUI iteration. Restart or reload after plugin or
   config changes.
 - New-plugin template layout: `gui/` is the Desktop manifest folder and holds
@@ -429,7 +469,10 @@ bun run check:package   # UI template: exports, manifest, GUI purity/capabilitie
 - Validate the Desktop GUI against OpenCode 2.6+: resolve the package's
   `./gui-experimental` to `gui/plugin.toml`, load it with the local sidecar, and
   test the page in Desktop (`opencode plugin add` or `--plugin-dir`, trust
-  prompt). The GUI loads from the local sidecar only.
+  prompt). On 2.6.7+ also validate the folder when served by a remote
+  `opencode serve` or OpenCode Web: fetch `/api/plugin/gui`, confirm the plugin
+  loads without a wildcard event error and that settings/debug RPCs stay
+  scoped to its server.
 
 ## Host compatibility
 
@@ -547,8 +590,12 @@ Use `draft-release` for the process. Plugin-specific checks:
   `plugins` entry at its absolute directory path (or use the CLI's local path
   support if your version provides it). The TUI and server parts also load
   from the server configuration.
-- Desktop loads GUI plugins only from its **local sidecar**; a plugin installed
-  only on a remote server has no Desktop GUI (its TUI/server parts still work).
+- Desktop loads local-path GUI plugins from its **local sidecar** and, since
+  OpenCode 2.6.7, server-delivered GUI plugins from the active remote server;
+  OpenCode Web loads the page's own server's plugins. A server-delivered plugin
+  is scoped to its origin; the hub/page server's plugin stays mounted while
+  another server is active but cannot read that server. Install the plugin on
+  each server where its GUI is needed.
 - For Desktop GUI iteration, `opencode-desktop --plugin-dir <folder>` (and
   `--plugin-hot`) loads the folder directly; approve the trust prompt once.
 - For a single-file personal server hook, a `.ts` file in
@@ -647,8 +694,17 @@ Use `draft-release` for the process. Plugin-specific checks:
 - Importing `bun:sqlite` in Node → it only works in the Bun host.
 - TUI-only or Desktop-only UI → not allowed; ship both or no UI.
 - Separate config files for UI settings → use `ctx.storage` and RPC.
-- Desktop GUI only loads from the local sidecar → do not promise GUI on remote
-  servers.
+- Server-delivered GUI plugins are scoped to their origin server (2.6.7+):
+  `{ server: "*" }`/`allServers: true` in `Server.OnEvent` and
+  `Sessions.List({ server: "*" })` fail or return empty, and RPC/HTTP/session
+  data for another server is rejected. Omit wildcard filters, follow the
+  active/origin server and filter `event.serverId`; for the hub scenario
+  install the plugin on each server, because the hub's mounted copy cannot
+  observe other servers' sessions.
+- The 2.6 GUI docs/spec still describe `*` as all connected servers and may
+  imply local-sidecar-only loading; the 2.6.7 host code is authoritative.
+  Document Web/remote/hub behaviour in the plugin README (trust and settings
+  are per server; sessions on another server need a copy installed there).
 
 ## References
 
@@ -676,7 +732,13 @@ Use `draft-release` for the process. Plugin-specific checks:
       grants, why, hash re-approval, how to disable) and the background-service
       cache/restart caveat for `package.json` `exports`/GUI target changes
       (`opencode service restart`, not only Desktop restart; stale target log
-      symptoms).
+      symptoms). It also documents Web/remote/hub behaviour: per-server trust
+      and settings, origin scoping, no wildcard subscriptions, and installing
+      the plugin on each server for its sessions.
+- [ ] GUI has no `server: "*"`/`allServers: true` in `Server.OnEvent` and no
+      `Sessions.List({ server: "*" })`; `check:package` (and the migration
+      verifier, when used) rejects them, and the GUI is exercised when served
+      by a server on 2.6.7+ (or at least validated for origin-scoped RPC/events).
 - [ ] `gui/init.tsx` is zero-build Psychoscript (no `@opencode/plugin/gui`,
       Vite, Solid, `effect`, DOM/CSS, npm imports, `@opencode/client` or
       `@opencode/plugin/rpc`), exports the window half with
@@ -712,8 +774,10 @@ Use `draft-release` for the process. Plugin-specific checks:
       include their own package check or skip that UI-only script).
 - [ ] Host Bun/SDK/contract resolved dynamically in CI; lockfile frozen.
 - [ ] `engines.opencode`, peer and dev dependencies aligned; UI requires 2.6+.
-- [ ] Local `opencode.json` entry tested in TUI and Desktop (GUI from the local
-      sidecar, trust prompt approved); `Host.resolve`/`gui/plugin.toml` resolves.
+- [ ] Local `opencode.json` entry tested in TUI and Desktop (local-path GUI
+      from the sidecar and, on 2.6.7+, server-delivered GUI from a remote
+      server/Web, trust prompt approved); `Host.resolve`/`gui/plugin.toml`
+      resolves.
 - [ ] For a migrated plugin: validate the last legacy <2.6 release, document
       the exact install pin and compatibility table, no dual GUI maintenance.
 - [ ] CI generated by `node-ci` plus the OpenCode delta.
